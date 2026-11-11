@@ -1,0 +1,15 @@
+#!/bin/bash
+set -euo pipefail
+
+case "${1:-}" in
+  reboot)
+    exec systemctl reboot
+    ;;
+  shutdown | poweroff)
+    exec systemctl poweroff
+    ;;
+  *)
+    echo "usage: autodarts-power reboot|shutdown" >&2
+    exit 1
+    ;;
+esac

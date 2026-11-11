@@ -1,0 +1,17 @@
+#!/bin/bash
+# Open the local board screen. The background service is stopped while it is open.
+set -u
+
+BIN="${HOME}/.local/bin/autodarts"
+if [[ ! -x "$BIN" ]]; then
+  BIN="$(command -v autodarts || true)"
+fi
+if [[ -z "${BIN}" || ! -x "$BIN" ]]; then
+  xterm -fa Monospace -fs 14 -e bash -c 'echo "autodarts is not installed"; echo; read -r -p "Press Enter"'
+  exit 1
+fi
+
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+systemctl --user stop autodarts.service >/dev/null 2>&1 || true
+xterm -fa Monospace -fs 14 -e "$BIN"
+systemctl --user start autodarts.service >/dev/null 2>&1 || true

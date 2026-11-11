@@ -1,0 +1,107 @@
+#!/bin/bash
+# Open the play page once. Closing the window leaves the desktop in place.
+set -u
+
+ENV_FILE=/etc/autodarts-runner.env
+PLAY_URL="https://play.autodarts.com"
+if [[ -f "$ENV_FILE" ]]; then
+  line="$(grep -E '^PLAY_URL=' "$ENV_FILE" | tail -n 1 || true)"
+  if [[ -n "$line" ]]; then
+    value="${line#PLAY_URL=}"
+    value="${value#\'}"
+    value="${value%\'}"
+    value="${value#\"}"
+    value="${value%\"}"
+    PLAY_URL="$value"
+  fi
+fi
+
+PROFILE="${HOME}/.config/autodarts-kiosk-chromium"
+RESTART=0
+TARGET_URL="$PLAY_URL"
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --restart)
+      RESTART=1
+      shift
+      ;;
+    --url)
+      [[ $# -ge 2 ]] || exit 1
+      TARGET_URL="$2"
+      shift 2
+      ;;
+    *)
+      shift
+      ;;
+  esac
+done
+
+CHROME=""
+for candidate in chromium chromium-browser chromium-browser-stable; do
+  if command -v "$candidate" >/dev/null 2>&1; then
+    CHROME="$(command -v "$candidate")"
+    break
+  fi
+done
+if [[ -z "$CHROME" ]]; then
+  echo "chromium is not installed" >&2
+  exit 1
+fi
+
+if pgrep -f -- "--user-data-dir=${PROFILE}" >/dev/null 2>&1; then
+  if [[ "$RESTART" -eq 1 ]]; then
+    pkill -f -- "--user-data-dir=${PROFILE}" >/dev/null 2>&1 || true
+    sleep 0.5
+  else
+    exit 0
+  fi
+fi
+
+mkdir -p "${PROFILE}/Default"
+if [[ -f "${PROFILE}/Default/Preferences" ]] && command -v python3 >/dev/null 2>&1; then
+  python3 - "${PROFILE}/Default/Preferences" <<'PY' || true
+import json, os, sys
+path = sys.argv[1]
+try:
+    with open(path, encoding="utf-8") as handle:
+        data = json.load(handle)
+except (OSError, json.JSONDecodeError):
+    raise SystemExit(0)
+if not isinstance(data, dict):
+    raise SystemExit(0)
+data["exited_cleanly"] = True
+data["exit_type"] = "Normal"
+profile = data.get("profile")
+if not isinstance(profile, dict):
+    profile = {}
+profile["exited_cleanly"] = True
+profile["exit_type"] = "Normal"
+data["profile"] = profile
+data["credentials_enable_service"] = True
+temporary = path + ".tmp"
+with open(temporary, "w", encoding="utf-8") as handle:
+    json.dump(data, handle)
+os.replace(temporary, path)
+PY
+fi
+
+for _ in $(seq 1 30); do
+  if curl -fsI --max-time 3 "$TARGET_URL" >/dev/null 2>&1; then
+    break
+  fi
+  sleep 2
+done
+
+exec "$CHROME" \
+  --password-store=basic \
+  --no-first-run \
+  --no-default-browser-check \
+  --disable-infobars \
+  --disable-session-crashed-bubble \
+  --disable-translate \
+  --noerrdialogs \
+  --check-for-update-interval=31536000 \
+  --autoplay-policy=no-user-gesture-required \
+  --ozone-platform=x11 \
+  --user-data-dir="$PROFILE" \
+  "$TARGET_URL"

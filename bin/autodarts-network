@@ -1,0 +1,10 @@
+#!/bin/bash
+# Wi-Fi and wired setup. sudoers allows this one command without a password.
+set -u
+
+NMTUI="$(command -v nmtui || true)"
+if [[ -z "$NMTUI" ]]; then
+  xterm -fa Monospace -fs 14 -e bash -c 'echo "nmtui is not installed"; echo; read -r -p "Press Enter"'
+  exit 1
+fi
+exec xterm -fa Monospace -fs 14 -e sudo "$NMTUI"

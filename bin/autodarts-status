@@ -1,0 +1,81 @@
+#!/bin/bash
+# Printed by Conky. Always exits 0 so a missing sensor does not blank the desktop.
+set -u
+
+hostname_value="$(hostname 2>/dev/null || printf 'unknown')"
+
+address="$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{
+  for (i = 1; i <= NF; i++) if ($i == "src") { print $(i + 1); exit }
+}')"
+if [[ -z "$address" ]]; then
+  address="$(hostname -I 2>/dev/null | awk '{print $1}')"
+fi
+[[ -n "$address" ]] || address="none"
+
+read_cpu() {
+  awk '/^cpu / {
+    idle = $5
+    total = 0
+    for (i = 2; i <= NF; i++) total += $i
+    print total, idle
+    exit
+  }' /proc/stat
+}
+cpu_text="n/a"
+if read -r total_1 idle_1 < <(read_cpu); then
+  sleep 1
+  if read -r total_2 idle_2 < <(read_cpu); then
+    cpu_text="$(awk -v t1="$total_1" -v i1="$idle_1" -v t2="$total_2" -v i2="$idle_2" 'BEGIN {
+      dt = t2 - t1
+      di = i2 - i1
+      if (dt <= 0) { print "n/a"; exit }
+      printf "%.0f%%", (dt - di) * 100 / dt
+    }')"
+  fi
+fi
+
+temp_text="n/a"
+if command -v vcgencmd >/dev/null 2>&1; then
+  raw="$(vcgencmd measure_temp 2>/dev/null || true)"
+  raw="${raw#temp=}"
+  raw="${raw%%\'*}"
+  [[ -n "$raw" ]] && temp_text="${raw} C"
+fi
+if [[ "$temp_text" == "n/a" ]]; then
+  best=""
+  for zone in /sys/class/thermal/thermal_zone*/temp; do
+    [[ -r "$zone" ]] || continue
+    raw="$(cat "$zone" 2>/dev/null || true)"
+    [[ "$raw" =~ ^[0-9]+$ ]] || continue
+    celsius="$(awk -v t="$raw" 'BEGIN { printf "%.1f", t / 1000 }')"
+    awk -v c="$celsius" 'BEGIN { exit !(c > 1 && c < 130) }' || continue
+    if [[ -z "$best" ]] || awk -v a="$celsius" -v b="$best" 'BEGIN { exit !(a > b) }'; then
+      best="$celsius"
+    fi
+  done
+  [[ -n "$best" ]] && temp_text="${best} C"
+fi
+
+memory_text="$(awk '
+  /MemTotal:/ { total = $2 }
+  /MemAvailable:/ { available = $2 }
+  END {
+    if (total <= 0) { print "n/a"; exit }
+    used = total - available
+    printf "%.1f / %.1f GB", used / 1024 / 1024, total / 1024 / 1024
+  }
+' /proc/meminfo 2>/dev/null || true)"
+[[ -n "$memory_text" ]] || memory_text="n/a"
+
+version="unknown"
+if [[ -s "${HOME}/.config/autodarts-runner-version" ]]; then
+  version="$(tr -d '\n' <"${HOME}/.config/autodarts-runner-version")"
+fi
+
+printf 'hostname   %s\n' "$hostname_value"
+printf 'address    %s\n' "$address"
+printf 'cpu        %s\n' "$cpu_text"
+printf 'temp       %s\n' "$temp_text"
+printf 'memory     %s\n' "$memory_text"
+printf 'board      %s\n' "$version"
+exit 0

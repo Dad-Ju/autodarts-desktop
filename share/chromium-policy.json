@@ -1,0 +1,6 @@
+{
+  "RestoreOnStartup": 4,
+  "RestoreOnStartupURLs": ["__PLAY_URL__"],
+  "PasswordManagerEnabled": true,
+  "AutofillAddressEnabled": true
+}

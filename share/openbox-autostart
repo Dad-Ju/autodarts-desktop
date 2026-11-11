@@ -1,0 +1,6 @@
+#!/bin/sh
+pcmanfm --desktop &
+if [ -f "$HOME/.config/conky/autodarts.conf" ]; then
+  (sleep 1; conky -c "$HOME/.config/conky/autodarts.conf") &
+fi
+/usr/local/bin/autodarts-chrome &
