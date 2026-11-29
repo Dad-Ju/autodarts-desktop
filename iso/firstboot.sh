@@ -1,6 +1,6 @@
 #!/bin/bash
 # First boot of a machine installed from the Autodarts ISO.
-# Draws the progress on tty1. No login. Needs ethernet.
+# Draws the progress on tty1. No login. Needs internet.
 # Leaves dartsuser locked and out of the sudo group.
 set -u
 
@@ -28,14 +28,14 @@ if [[ "$de" -eq 1 ]]; then
   s_apt="Paketquellen"
   s_setup="Einrichtung"
   s_reboot="Neustart"
-  p_net="Warte auf Ethernet."
+  p_net="Warte auf eine Internetverbindung."
   p_apt="Aktualisiere die Paketquellen."
   p_sudo="Installiere sudo."
   p_setup="Installiere den Kiosk. Das kann eine Weile dauern."
   p_reboot="Fertig. Neustart in den Kiosk."
   p_done="Die Einrichtung ist bereits abgeschlossen."
   e_user="Das Konto dartsuser fehlt."
-  e_net="Kein Netzwerk. Ethernet einstecken und neu starten."
+  e_net="Kein Internet. Netzwerk verbinden und neu starten."
   e_apt="Die Paketquellen konnten nicht gelesen werden. Neu starten zum Wiederholen."
   e_sudo="sudo konnte nicht installiert werden. Neu starten zum Wiederholen."
   e_setup="Die Einrichtung ist fehlgeschlagen. Neu starten zum Wiederholen."
@@ -47,14 +47,14 @@ else
   s_apt="Package lists"
   s_setup="Setup"
   s_reboot="Reboot"
-  p_net="Waiting for ethernet."
+  p_net="Waiting for an internet connection."
   p_apt="Updating package lists."
   p_sudo="Installing sudo."
   p_setup="Installing the kiosk. This can take a while."
   p_reboot="Finished. Rebooting into the kiosk."
   p_done="Setup has already finished."
   e_user="The dartsuser account is missing."
-  e_net="No network. Plug in ethernet and reboot to retry."
+  e_net="No internet. Connect a network and reboot to retry."
   e_apt="Package lists could not be read. Reboot to retry."
   e_sudo="Could not install sudo. Reboot to retry."
   e_setup="Setup failed. Reboot to retry."
@@ -187,7 +187,15 @@ gpasswd -d dartsuser sudo || true
 st_setup="*"
 phase="$p_setup"
 draw
-if ! run_logged /opt/autodarts-runner/setup.sh --user dartsuser --darts-hub; then
+setup_args=(--user dartsuser)
+flags_file=/opt/autodarts-runner/iso/kiosk.flags
+if [[ -f "$flags_file" ]]; then
+  while IFS= read -r flag || [[ -n "$flag" ]]; do
+    [[ -z "$flag" || "$flag" == \#* ]] && continue
+    setup_args+=("$flag")
+  done <"$flags_file"
+fi
+if ! run_logged /opt/autodarts-runner/setup.sh "${setup_args[@]}"; then
   echo "$e_setup"
   st_setup="!"
   phase="$e_setup"

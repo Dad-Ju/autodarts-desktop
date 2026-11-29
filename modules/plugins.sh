@@ -1,5 +1,5 @@
 #!/bin/bash
-# Darts-Hub is optional. The camera bandwidth helper is installed on every setup.
+# Darts-Hub and the camera bandwidth helper run only when setup is passed their flags.
 
 DARTS_HUB_URL="https://get-add.arnes-design.de"
 

@@ -1,9 +1,11 @@
 #!/bin/bash
 # USB Wi-Fi for the kiosk. Downloaded during setup, which the ISO runs on
-# first boot once ethernet is up. The Debian installer itself does not do this.
+# first boot once the machine has internet. The Debian installer itself
+# does not do this. An AX900 or MT7601U cannot be that connection.
 #
-# UGREEN AX900 is an AIC8800D80 with chip_mcu_id 1. Only the legacy-mcu1
-# firmware works. The main-branch firmware (a larger fmac file) fails to
+# The AX900 uses an AIC8800D80 with chip_mcu_id 1. UGREEN is one vendor
+# of that stick. Only the legacy-mcu1 firmware works. The main-branch
+# firmware (a larger fmac file) fails to
 # upload and leaves the adapter dead until it is physically unplugged.
 # This refuses to install any other revision.
 
@@ -93,7 +95,7 @@ install_ax900() {
   git init "$AIC_SRC"
   git -C "$AIC_SRC" remote add origin "$AIC_REPO"
   if ! git -C "$AIC_SRC" fetch --depth 1 origin "$AIC_REV"; then
-    die "Could not download the AX900 driver. Ethernet has to be up."
+    die "Could not download the AX900 driver. The machine needs internet."
   fi
   git -C "$AIC_SRC" checkout --detach FETCH_HEAD
   got="$(git -C "$AIC_SRC" rev-parse HEAD)"
@@ -149,6 +151,10 @@ install_ax900_for_boot_kernels() {
 }
 
 install_usb_wifi() {
-  install_mt7601u_firmware
-  install_ax900
+  if [[ "$MT7601U" == 1 ]]; then
+    install_mt7601u_firmware
+  fi
+  if [[ "$AX900" == 1 ]]; then
+    install_ax900
+  fi
 }

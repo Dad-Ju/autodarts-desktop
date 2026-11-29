@@ -19,6 +19,8 @@ TRACK="stable"
 KIOSK_USER=""
 UVC=0
 DARTS_HUB=0
+AX900=0
+MT7601U=0
 COMMAND="setup"
 ORIGINAL_ARGS=("$@")
 
@@ -57,8 +59,10 @@ Options for setup:
   --repo-url URL         Git clone URL used by boot to git pull
   --play-url URL         Page Chromium opens (default https://play.autodarts.com)
   --beta                 Install the Autodarts beta track
-  --uvc                  Accepted for older commands. The camera helper is installed anyway
-  --darts-hub            Also install Darts-Hub (Autodarts extension manager)
+  --uvc                  Camera bandwidth helper. Builds a kernel module. Skipped when Secure Boot is on
+  --darts-hub            Darts-Hub, the Autodarts extension manager, plus a desktop icon
+  --ax900                AX900 (AIC8800D80) driver. Skipped when Secure Boot is on
+  --mt7601u              MT7601U firmware from firmware-misc-nonfree
   -h, --help             Show this help
 
 Settings are stored in /etc/autodarts-runner.env.
@@ -106,6 +110,14 @@ parse_args() {
         DARTS_HUB=1
         shift
         ;;
+      --ax900)
+        AX900=1
+        shift
+        ;;
+      --mt7601u)
+        MT7601U=1
+        shift
+        ;;
       -h | --help)
         usage
         exit 0
@@ -127,8 +139,10 @@ setup_main() {
   fi
   log "Installing packages"
   install_packages
-  log "Installing USB Wi-Fi support"
-  install_usb_wifi
+  if [[ "$AX900" == 1 || "$MT7601U" == 1 ]]; then
+    log "Installing USB Wi-Fi support"
+    install_usb_wifi
+  fi
   log "Installing the Autodarts board for ${KIOSK_USER}"
   install_board
   log "Installing the kiosk session"
@@ -149,8 +163,10 @@ setup_main() {
   install_maintenance
   log "Installing the firewall"
   install_hardening
-  log "Installing the camera bandwidth helper"
-  install_uvc_helper
+  if [[ "$UVC" == 1 ]]; then
+    log "Installing the camera bandwidth helper"
+    install_uvc_helper
+  fi
   install_optional_plugins
   print_next_steps
 }

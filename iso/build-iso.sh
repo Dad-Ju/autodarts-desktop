@@ -9,6 +9,48 @@ pin="${here}/debian-netinst.pin"
 cache="${here}/cache"
 work="${here}/work"
 out_dir="${here}/out"
+AX900=0
+MT7601U=0
+BETA=0
+UVC=0
+DARTS_HUB=0
+
+usage() {
+  cat <<'EOF'
+Usage: ./iso/build-iso.sh [options]
+
+Rebuild a Debian netinst ISO with this tree embedded.
+Options are written into the image. First boot passes them to setup.sh.
+Leaving an option out means that installer does not run.
+
+  --ax900        AX900 (AIC8800D80) driver
+  --mt7601u      MT7601U firmware
+  --beta         Autodarts beta track
+  --uvc          Camera bandwidth helper
+  --darts-hub    Darts-Hub
+  -h, --help     Show this help
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --ax900) AX900=1 ;;
+    --mt7601u) MT7601U=1 ;;
+    --beta) BETA=1 ;;
+    --uvc) UVC=1 ;;
+    --darts-hub) DARTS_HUB=1 ;;
+    -h | --help)
+      usage
+      exit 0
+      ;;
+    *)
+      echo "Unknown argument: $1" >&2
+      usage >&2
+      exit 1
+      ;;
+  esac
+  shift
+done
 
 need() {
   command -v "$1" >/dev/null 2>&1 || {
@@ -72,6 +114,18 @@ tar -C "$repo" \
   --exclude iso/out \
   -cf - . | tar -C "${tree}/autodarts-runner" -xf -
 install -m 0644 "${here}/preseed.cfg" "${tree}/preseed.cfg"
+flags="${tree}/autodarts-runner/iso/kiosk.flags"
+: >"$flags"
+[[ "$AX900" == 1 ]] && echo "--ax900" >>"$flags"
+[[ "$MT7601U" == 1 ]] && echo "--mt7601u" >>"$flags"
+[[ "$BETA" == 1 ]] && echo "--beta" >>"$flags"
+[[ "$UVC" == 1 ]] && echo "--uvc" >>"$flags"
+[[ "$DARTS_HUB" == 1 ]] && echo "--darts-hub" >>"$flags"
+if [[ -s "$flags" ]]; then
+  echo "first boot will run setup.sh with: $(tr '\n' ' ' <"$flags")"
+else
+  echo "first boot will run setup.sh with no optional installers"
+fi
 chmod 0755 "${tree}/autodarts-runner/iso/"*.sh "${tree}/autodarts-runner/setup.sh" "${tree}/autodarts-runner/bin/"*
 
 python3 - "$tree" <<'PY'
