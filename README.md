@@ -81,7 +81,7 @@ Extras that are not core kiosk config — USB Wi-Fi helpers, the camera bandwidt
 
 Core Settings keep Play URL, board track (stable/beta), and the kiosk repo URL.
 
-User guide: [Quirks](https://github.com/Dad-Ju/autodarts-desktop/wiki/Quirks). Authors: [Quirks for developers](https://github.com/Dad-Ju/autodarts-desktop/wiki/Quirks-Dev).
+User guide: [Quirks](https://github.com/Dad-Ju/autodarts-desktop/wiki/Quirks). Authors: [Quirks for developers](https://github.com/Dad-Ju/autodarts-desktop/wiki/Quirks-Dev). New packages: [ad-desktop-quirks](https://github.com/Dad-Ju/ad-desktop-quirks) template.
 
 ## Docs
 

@@ -13,7 +13,7 @@ Lean Autodarts board kiosk for Debian, Ubuntu, and Raspberry Pi OS. Friends powe
 | [Desktop](Desktop) | Icons, Tools, status bar, boot and updates |
 | [Settings](Settings) | Localhost Settings app (Versions, Quirks, Config, Display) |
 | [Quirks](Quirks) | User guide for hardware / community extras |
-| [Quirks-Dev](Quirks-Dev) | Package shape, catalog, API — for authors |
+| [Quirks-Dev](Quirks-Dev) | Package shape, catalog, API — for authors ([template](https://github.com/Dad-Ju/ad-desktop-quirks)) |
 | [Layout](Layout) | Repository map and external sources |
 | [Developing](Developing) | Contributor start + how to test |
 

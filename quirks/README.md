@@ -4,6 +4,8 @@ Hardware and community extras that are not core kiosk features.
 
 Narrative docs: [Quirks (users)](https://github.com/Dad-Ju/autodarts-desktop/wiki/Quirks) · [Quirks for developers](https://github.com/Dad-Ju/autodarts-desktop/wiki/Quirks-Dev) · sources in [`wiki/`](../wiki/).
 
+**New package scaffold:** [Dad-Ju/ad-desktop-quirks](https://github.com/Dad-Ju/ad-desktop-quirks) ([Use this template](https://github.com/Dad-Ju/ad-desktop-quirks/generate)).
+
 ## Core vs quirks
 
 **Core** (stay in `modules/` / Settings → Config): Autodarts beta track, Play URL, repo URL.
@@ -20,11 +22,15 @@ quirks/
 
 ### Package shape (template)
 
+Same files as [ad-desktop-quirks](https://github.com/Dad-Ju/ad-desktop-quirks):
+
 ```text
-quirk.env       # ID, NAME_EN/DE, SUMMARY_*, REBOOT_REQUIRED, ETA_MINUTES
-VERSION         # MAJOR.MINOR.PATCH
-install.sh      # idempotent install/upgrade (runs as root)
-detect.sh       # optional; exit 0 if hardware looks present
+quirk.env            # ID, NAME_EN/DE, SUMMARY_*, REBOOT_REQUIRED, ETA_MINUTES
+VERSION              # MAJOR.MINOR.PATCH
+install.sh           # idempotent install/upgrade (runs as root)
+uninstall.sh         # optional; clean disable/remove hooks
+detect.sh            # optional; exit 0 if hardware looks present
+config.schema.json   # optional; Settings → Config fields
 ```
 
 ### Catalog entry

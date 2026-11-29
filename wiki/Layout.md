@@ -17,6 +17,7 @@
 | `share/ui/` | Settings pages + shared CSS |
 | `share/config/` | Core schema + API docs |
 | `quirks/` | Catalog + builtin packages |
+| [ad-desktop-quirks](https://github.com/Dad-Ju/ad-desktop-quirks) | External GitHub template for new quirks |
 | `migrations/` | Ordered hooks for **major** updates only |
 | `iso/` | Netinst rebuild, preseed, firstboot, Linux + Windows builders |
 | `wiki/` | GitHub Wiki source (synced with `scripts/sync-wiki.sh`) |

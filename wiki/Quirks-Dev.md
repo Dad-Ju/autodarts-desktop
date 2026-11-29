@@ -4,6 +4,8 @@
 
 Canonical package contract: [`quirks/README.md`](https://github.com/Dad-Ju/autodarts-desktop/blob/main/quirks/README.md). Config/API: [`share/config/README.md`](https://github.com/Dad-Ju/autodarts-desktop/blob/main/share/config/README.md).
 
+**Start here for a new package:** GitHub template [Dad-Ju/ad-desktop-quirks](https://github.com/Dad-Ju/ad-desktop-quirks) → [Use this template](https://github.com/Dad-Ju/ad-desktop-quirks/generate). It ships `quirk.env`, `VERSION`, `install.sh` / `uninstall.sh` / `detect.sh`, and a sample `config.schema.json`.
+
 ## Core vs quirks
 
 | Layer | Lives in | Examples |
@@ -58,7 +60,16 @@ Default stays pinned. For authors/testers: Advanced → developer mode, then mar
 
 ## Adding a quirk (checklist)
 
-1. Add `quirks/catalog/<id>.env` and, for first-party, `quirks/builtin/<id>/`
+### Community / remote
+
+1. [Use the template](https://github.com/Dad-Ju/ad-desktop-quirks/generate); set `ID` and scripts
+2. Publish the repo; local test with Advanced → `sudo autodarts-quirks import git <url>` then `enable <id>`
+3. Open a PR/issue on autodarts-desktop with a catalog pin (`SOURCE_URL`, `GIT_COMMIT`, `VERSION`, names/summaries)
+4. Document user-facing notes in [Quirks](Quirks) when the pin lands
+
+### First-party (this repo)
+
+1. Add `quirks/catalog/<id>.env` and `quirks/builtin/<id>/` (same shape as the template)
 2. Idempotent `install.sh` (+ `uninstall.sh` / `detect.sh` as needed)
 3. Optional schema for Settings
 4. Confirm enable/disable/remove via `autodarts-quirks` and Settings → Quirks
@@ -71,5 +82,6 @@ ISO **defaults** stay quirk-free. Do not bake new quirks into the default image.
 
 ## Related
 
+- Template: [Dad-Ju/ad-desktop-quirks](https://github.com/Dad-Ju/ad-desktop-quirks)
 - [Developing](Developing) — full contributor test matrix
 - [AGENTS.md](https://github.com/Dad-Ju/autodarts-desktop/blob/main/AGENTS.md)
