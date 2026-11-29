@@ -38,7 +38,7 @@ jobs:
             ! -path './iso/work/*' ! -path './node_modules/*' | sort)
           shfmt -i 2 -ci -bn -d -- "${files[@]}"
 
-      - uses: astral-sh/ruff-action@v4
+      - uses: astral-sh/ruff-action@v4.1.0
         with:
           version: "0.8.6"
           args: "check python iso/patch-boot.py"
