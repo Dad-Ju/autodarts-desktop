@@ -1,6 +1,6 @@
 # Developing
 
-[Home](Home) · [Layout](Layout) · [Quirks-Dev](Quirks-Dev) · [CONTRIBUTING](https://github.com/Dad-Ju/autodarts-desktop/blob/main/CONTRIBUTING.md) · [AGENTS](https://github.com/Dad-Ju/autodarts-desktop/blob/main/AGENTS.md)
+[Home](Home) · [Layout](Layout) · [Quirks-Dev](Quirks-Dev) · [CHANGELOG](CHANGELOG) · [CONTRIBUTING](https://github.com/Dad-Ju/autodarts-desktop/blob/main/CONTRIBUTING.md) · [AGENTS](https://github.com/Dad-Ju/autodarts-desktop/blob/main/AGENTS.md)
 
 Hobby project — keep changes scoped, test on throwaway hardware/VMs, prefer quirks over core sprawl.
 
@@ -10,6 +10,36 @@ Hobby project — keep changes scoped, test on throwaway hardware/VMs, prefer qu
 2. Clone the repo; for ISO work see [ISO-Builder](ISO-Builder)
 3. For extras, read [Quirks](Quirks) then [Quirks-Dev](Quirks-Dev); new packages: [ad-desktop-quirks](https://github.com/Dad-Ju/ad-desktop-quirks) template
 4. Agents: follow [AGENTS.md](https://github.com/Dad-Ju/autodarts-desktop/blob/main/AGENTS.md)
+
+## Branch / PR / release
+
+Kiosks pull **`main`** with `git pull --ff-only`. Treat `main` as always shippable.
+
+```text
+feature/*  →  PR (+ quality CI)  →  squash into main  →  (VERSION bump)  gh release create vX.Y.Z
+```
+
+- Do **not** push straight to `main` (ruleset requires a PR)
+- Squash-merge only; feature branches are deleted on merge
+- Bump `VERSION` + root `CHANGELOG.md` in the same PR that ships the change
+- After merge of a version bump: publish a GitHub Release matching `v$(cat VERSION)`
+- Lab / mid-work testing: feature branch + Advanced `REPO_BRANCH`, never half-baked `main`
+
+## Quality checks
+
+Before opening a PR (or rely on CI):
+
+```bash
+./scripts/quality.sh
+```
+
+CI job **`quality`** runs ShellCheck, shfmt, Ruff, and Prettier on every PR. Formatters are **dev/CI only** — not installed on the kiosk.
+
+| Surface | Tools |
+| --- | --- |
+| Bash | ShellCheck + shfmt |
+| Python | Ruff |
+| Settings UI / JSON | Prettier |
 
 ## Change loops
 
@@ -51,7 +81,29 @@ Follow the checklist on [Quirks-Dev](Quirks-Dev). Prefer catalog + package over 
 
 ## Docs habit
 
-User-facing change → update the relevant wiki page (and README only if quickstart/why/version). Append [CHANGELOG.md](https://github.com/Dad-Ju/autodarts-desktop/blob/main/CHANGELOG.md) under the current `VERSION / codename`. Sync wiki with `scripts/sync-wiki.sh` when publishing.
+- User-facing kiosk change → wiki page + root [CHANGELOG.md](https://github.com/Dad-Ju/autodarts-desktop/blob/main/CHANGELOG.md) under current `VERSION / codename`
+- Wiki / docs-only change → update the page **and** [wiki CHANGELOG](CHANGELOG)
+- README only for why / quickstart / version
+
+Wiki publish: merges to `main` that touch `wiki/**` run the **`wiki-sync`** Action. Local fallback: `./scripts/sync-wiki.sh`.
+
+### Wiki token (`WIKI_TOKEN`) for the Action
+
+Default `GITHUB_TOKEN` cannot push to `*.wiki.git`. Maintainers need a personal access token stored as repo secret **`WIKI_TOKEN`**:
+
+1. GitHub → **Settings** (your profile) → **Developer settings** → **Personal access tokens**
+2. Prefer a **classic** token with the **`repo`** scope (most reliable for Wiki pushes). Fine-grained alternative: grant this repository **Contents: Read and Write**
+3. Create the token; copy it once
+4. Repo → **Settings** → **Secrets and variables** → **Actions** → **New repository secret**
+5. Name: `WIKI_TOKEN` · Value: paste the token
+6. Optional check: **Actions** → **wiki-sync** → **Run workflow**
+
+CLI equivalent after you have the token value:
+
+```bash
+gh secret set WIKI_TOKEN -R Dad-Ju/autodarts-desktop
+# paste token, then Ctrl-D
+```
 
 ## PRs
 

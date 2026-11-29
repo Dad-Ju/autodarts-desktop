@@ -164,8 +164,8 @@ copy_local_tree() {
     return 0
   fi
   mkdir -p "$INSTALL_ROOT"
-  rm -rf "${INSTALL_ROOT}/modules" "${INSTALL_ROOT}/bin" "${INSTALL_ROOT}/share" \
-    "${INSTALL_ROOT}/quirks" "${INSTALL_ROOT}/migrations" "${INSTALL_ROOT}/python"
+  rm -rf "${INSTALL_ROOT:?}/modules" "${INSTALL_ROOT:?}/bin" "${INSTALL_ROOT:?}/share" \
+    "${INSTALL_ROOT:?}/quirks" "${INSTALL_ROOT:?}/migrations" "${INSTALL_ROOT:?}/python"
   cp -a "${ROOT}/setup.sh" "${ROOT}/README.md" "${ROOT}/modules" "${ROOT}/bin" "${ROOT}/share" "$INSTALL_ROOT/"
   [[ -f "${ROOT}/VERSION" ]] && cp -a "${ROOT}/VERSION" "${INSTALL_ROOT}/VERSION"
   [[ -d "${ROOT}/migrations" ]] && cp -a "${ROOT}/migrations" "${INSTALL_ROOT}/migrations"
@@ -296,7 +296,7 @@ notify_major_pending() {
     lang="$(sed -n 's/^LANG=//p' /etc/default/locale | tail -n 1 | tr -d '"' || true)"
   fi
   case "$lang" in
-    de_*|de.*)
+    de_* | de.*)
       title="Kiosk-Update"
       text="Ein Major-Update ist bereit: ${from} → ${to}
 

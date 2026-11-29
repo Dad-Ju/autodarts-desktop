@@ -1,0 +1,41 @@
+name: wiki-sync
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "wiki/**"
+      - "scripts/sync-wiki.sh"
+      - ".github/workflows/wiki-sync.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: wiki-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: sync-wiki
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Require WIKI_TOKEN
+        env:
+          WIKI_TOKEN: ${{ secrets.WIKI_TOKEN }}
+        run: |
+          if [[ -z "${WIKI_TOKEN}" ]]; then
+            echo "::error::Missing repo secret WIKI_TOKEN. Create a classic PAT with 'repo' scope (or fine-grained Contents: Read and Write), then: Settings → Secrets and variables → Actions → New repository secret named WIKI_TOKEN."
+            exit 1
+          fi
+
+      - name: Publish wiki/ to GitHub Wiki
+        env:
+          WIKI_TOKEN: ${{ secrets.WIKI_TOKEN }}
+          GIT_AUTHOR_NAME: autodarts-wiki-sync
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: autodarts-wiki-sync
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        run: |
+          export WIKI_REMOTE="https://x-access-token:${WIKI_TOKEN}@github.com/Dad-Ju/autodarts-desktop.wiki.git"
+          ./scripts/sync-wiki.sh

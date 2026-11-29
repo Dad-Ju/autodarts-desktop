@@ -12,7 +12,7 @@ source "${ROOT}/modules/desktop.sh"
 source "${ROOT}/modules/plugins.sh"
 
 # Install body (shared helper) then place removable desktop/autostart drop-ins.
-DARTS_HUB=1
+export DARTS_HUB=1
 install_optional_plugins
 
 home="$(kiosk_home)"

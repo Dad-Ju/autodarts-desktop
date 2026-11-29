@@ -5,13 +5,15 @@
   if (de) {
     document.documentElement.lang = "de";
     document.getElementById("brand").textContent = "Autodarts Einstellungen";
-    document.getElementById("subtitle").textContent = "Versionen · Quirks · Konfiguration · Bildschirm";
+    document.getElementById("subtitle").textContent =
+      "Versionen · Quirks · Konfiguration · Bildschirm";
     document.getElementById("tab-update").textContent = "Versionen";
     document.getElementById("tab-quirks").textContent = "Quirks";
     document.getElementById("tab-config").textContent = "Konfiguration";
     document.getElementById("tab-display").textContent = "Bildschirm";
     document.getElementById("update-title").textContent = "Versionen & Update";
-    document.getElementById("update-lead").textContent = "Installierte Versionen und Update-Quellen.";
+    document.getElementById("update-lead").textContent =
+      "Installierte Versionen und Update-Quellen.";
     document.getElementById("btn-update").textContent = "Update starten";
     document.getElementById("quirks-title").textContent = "Quirks";
     document.getElementById("quirks-lead").textContent =
@@ -73,7 +75,12 @@
 
   async function api(path, opts = {}) {
     if (!token) {
-      throw new Error(t("Missing API token. Relaunch Settings from Tools.", "API-Token fehlt. Einstellungen erneut aus Tools starten."));
+      throw new Error(
+        t(
+          "Missing API token. Relaunch Settings from Tools.",
+          "API-Token fehlt. Einstellungen erneut aus Tools starten."
+        )
+      );
     }
     const headers = Object.assign(
       { Authorization: "Bearer " + token, Accept: "application/json" },
@@ -83,7 +90,11 @@
     const res = await fetch(path, Object.assign({}, opts, { headers }));
     const text = await res.text();
     let data = null;
-    try { data = text ? JSON.parse(text) : null; } catch (_) { data = { raw: text }; }
+    try {
+      data = text ? JSON.parse(text) : null;
+    } catch (_) {
+      data = { raw: text };
+    }
     if (!res.ok) throw new Error((data && data.error) || res.statusText || "request failed");
     return data;
   }
@@ -102,8 +113,12 @@
   function fmtBytes(n) {
     if (n == null) return "—";
     const u = ["B", "KB", "MB", "GB", "TB"];
-    let i = 0; let v = Number(n);
-    while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+    let i = 0;
+    let v = Number(n);
+    while (v >= 1024 && i < u.length - 1) {
+      v /= 1024;
+      i++;
+    }
     return `${v.toFixed(i ? 1 : 0)} ${u[i]}`;
   }
 
@@ -208,7 +223,10 @@
     if (busy) return;
     setBusy(true);
     try {
-      await api("/api/advanced", { method: "POST", body: JSON.stringify({ enabled: !advancedOn }) });
+      await api("/api/advanced", {
+        method: "POST",
+        body: JSON.stringify({ enabled: !advancedOn }),
+      });
       await Promise.all([refreshSystem(), refreshQuirks(), refreshConfig()]);
     } catch (e) {
       setStatus(e.message, "err");
@@ -287,7 +305,9 @@
       const ai = quirkIsPresent(a) ? 0 : 1;
       const bi = quirkIsPresent(b) ? 0 : 1;
       if (ai !== bi) return ai - bi;
-      return (a.id || "").toLocaleLowerCase().localeCompare((b.id || "").toLocaleLowerCase(), de ? "de" : "en");
+      return (a.id || "")
+        .toLocaleLowerCase()
+        .localeCompare((b.id || "").toLocaleLowerCase(), de ? "de" : "en");
     });
   }
 
@@ -303,9 +323,7 @@
       const hasSettings = quirkHasSettings(row.id);
       const present = quirkIsPresent(row);
       const branchNote =
-        advancedOn && row.git_branch
-          ? ` <span class="ad-muted">(${row.git_branch})</span>`
-          : "";
+        advancedOn && row.git_branch ? ` <span class="ad-muted">(${row.git_branch})</span>` : "";
       tr.innerHTML = `
         <td><code>${row.id}</code></td>
         <td>${row.name}${branchNote}</td>
@@ -324,10 +342,16 @@
             const box = document.getElementById("quirks-log");
             setBusy(true);
             try {
-              const r = await api("/api/quirks/enable", { method: "POST", body: JSON.stringify({ id: row.id }) });
+              const r = await api("/api/quirks/enable", {
+                method: "POST",
+                body: JSON.stringify({ id: row.id }),
+              });
               await followJob(r.job_id, box, () => refreshQuirks());
-            } catch (e) { log(box, e.message); }
-            finally { setBusy(false); }
+            } catch (e) {
+              log(box, e.message);
+            } finally {
+              setBusy(false);
+            }
           },
         });
       } else {
@@ -337,17 +361,25 @@
             const box = document.getElementById("quirks-log");
             setBusy(true);
             try {
-              const r = await api("/api/quirks/disable", { method: "POST", body: JSON.stringify({ id: row.id }) });
+              const r = await api("/api/quirks/disable", {
+                method: "POST",
+                body: JSON.stringify({ id: row.id }),
+              });
               await followJob(r.job_id, box, () => refreshQuirks());
-            } catch (e) { log(box, e.message); }
-            finally { setBusy(false); }
+            } catch (e) {
+              log(box, e.message);
+            } finally {
+              setBusy(false);
+            }
           },
         });
       }
 
       addRowBtn(td, t("Settings", "Einstellungen"), "", {
         disabled: !hasSettings,
-        title: hasSettings ? "" : t("This quirk has no configurable settings.", "Dieses Quirk hat keine Einstellungen."),
+        title: hasSettings
+          ? ""
+          : t("This quirk has no configurable settings.", "Dieses Quirk hat keine Einstellungen."),
         onClick: () => openQuirkConfig(row.id),
       });
 
@@ -370,25 +402,36 @@
                 body: JSON.stringify({ id: row.id, branch }),
               });
               await followJob(r.job_id, box, () => refreshQuirks());
-            } catch (e) { log(box, e.message); }
-            finally { setBusy(false); }
+            } catch (e) {
+              log(box, e.message);
+            } finally {
+              setBusy(false);
+            }
           },
         });
       }
 
       addRowBtn(td, t("Remove", "Entfernen"), "ad-btn-danger", {
         disabled: !present,
-        title: present ? "" : t("Not installed on this machine.", "Auf diesem Gerät nicht installiert."),
+        title: present
+          ? ""
+          : t("Not installed on this machine.", "Auf diesem Gerät nicht installiert."),
         onClick: async () => {
           if (busy) return;
           if (!confirm(t(`Remove quirk ${row.id}?`, `Quirk ${row.id} entfernen?`))) return;
           const box = document.getElementById("quirks-log");
           setBusy(true);
           try {
-            const r = await api("/api/quirks/remove", { method: "POST", body: JSON.stringify({ id: row.id }) });
+            const r = await api("/api/quirks/remove", {
+              method: "POST",
+              body: JSON.stringify({ id: row.id }),
+            });
             await followJob(r.job_id, box, () => refreshQuirks());
-          } catch (e) { log(box, e.message); }
-          finally { setBusy(false); }
+          } catch (e) {
+            log(box, e.message);
+          } finally {
+            setBusy(false);
+          }
         },
       });
 
@@ -444,8 +487,11 @@
     try {
       const r = await api("/api/quirks/update", { method: "POST", body: "{}" });
       await followJob(r.job_id, box, () => refreshQuirks());
-    } catch (e) { log(box, e.message); }
-    finally { setBusy(false); }
+    } catch (e) {
+      log(box, e.message);
+    } finally {
+      setBusy(false);
+    }
   });
   document.getElementById("btn-dev-toggle").addEventListener("click", async () => {
     if (busy || !advancedOn) return;
@@ -453,7 +499,9 @@
     try {
       await api("/api/quirks/dev-mode", { method: "POST", body: JSON.stringify({ enabled: !on }) });
       await refreshQuirks();
-    } catch (e) { log(document.getElementById("quirks-log"), e.message); }
+    } catch (e) {
+      log(document.getElementById("quirks-log"), e.message);
+    }
   });
   document.getElementById("btn-import").addEventListener("click", () => {
     const box = document.getElementById("import-box");
@@ -478,8 +526,11 @@
       const r = await api("/api/quirks/import", { method: "POST", body: JSON.stringify(body) });
       await followJob(r.job_id, box, () => refreshQuirks());
       setImportOpen(false);
-    } catch (e) { log(box, e.message); }
-    finally { setBusy(false); }
+    } catch (e) {
+      log(box, e.message);
+    } finally {
+      setBusy(false);
+    }
   });
 
   function fieldTitle(prop, key) {
@@ -525,7 +576,8 @@
         input.id = id;
         for (const opt of prop.enum) {
           const o = document.createElement("option");
-          o.value = opt; o.textContent = opt;
+          o.value = opt;
+          o.textContent = opt;
           if (String(values[key] ?? prop.default) === String(opt)) o.selected = true;
           input.appendChild(o);
         }
@@ -535,8 +587,14 @@
         input = document.createElement("input");
         input.type = "text";
         input.id = id;
-        input.value = values[key] != null ? String(values[key]) : (prop.default != null ? String(prop.default) : "");
-        if (key === "REPO_BRANCH") input.placeholder = (lastSystem && lastSystem.repo_branch_active) || "main";
+        input.value =
+          values[key] != null
+            ? String(values[key])
+            : prop.default != null
+              ? String(prop.default)
+              : "";
+        if (key === "REPO_BRANCH")
+          input.placeholder = (lastSystem && lastSystem.repo_branch_active) || "main";
         wrap.appendChild(input);
       }
       input.dataset.key = key;
@@ -563,7 +621,13 @@
     const [cfg, schemas] = await Promise.all([api("/api/config"), api("/api/schemas")]);
     schemasCache = schemas.schemas || [];
     const coreSchema = schemasCache.find((s) => s.id === "core");
-    if (coreSchema) renderSchemaForm(document.getElementById("config-form"), coreSchema.schema, cfg.core || {}, "core");
+    if (coreSchema)
+      renderSchemaForm(
+        document.getElementById("config-form"),
+        coreSchema.schema,
+        cfg.core || {},
+        "core"
+      );
     if (activeQuirkConfig && quirkHasSettings(activeQuirkConfig)) {
       await openQuirkConfig(activeQuirkConfig);
     } else {
@@ -600,7 +664,10 @@
       if (!advancedOn && existing.REPO_BRANCH != null && core.REPO_BRANCH == null) {
         core.REPO_BRANCH = existing.REPO_BRANCH;
       }
-      await api("/api/config/core", { method: "PUT", body: JSON.stringify(Object.assign({}, existing, core)) });
+      await api("/api/config/core", {
+        method: "PUT",
+        body: JSON.stringify(Object.assign({}, existing, core)),
+      });
       const qform = document.getElementById("quirk-config-form");
       if (qform.dataset.quirk) {
         await api("/api/config/quirks/" + encodeURIComponent(qform.dataset.quirk), {
@@ -610,8 +677,11 @@
       }
       log(box, t("Saved.", "Gespeichert."));
       await Promise.all([refreshConfig(), refreshSystem()]);
-    } catch (e) { log(box, e.message); }
-    finally { setBusy(false); }
+    } catch (e) {
+      log(box, e.message);
+    } finally {
+      setBusy(false);
+    }
   });
 
   document.getElementById("btn-config-export").addEventListener("click", async () => {
@@ -626,7 +696,9 @@
       a.click();
       URL.revokeObjectURL(a.href);
       log(box, t("Exported autodarts-settings.json", "autodarts-settings.json exportiert"));
-    } catch (e) { log(box, e.message); }
+    } catch (e) {
+      log(box, e.message);
+    }
   });
 
   document.getElementById("btn-config-import").addEventListener("click", () => {
@@ -641,14 +713,23 @@
     try {
       const text = await file.text();
       const payload = JSON.parse(text);
-      const result = await api("/api/config/import", { method: "POST", body: JSON.stringify(payload) });
-      log(box, t(
-        `Imported settings (${(result.quirks_imported || []).length} quirk configs).`,
-        `Einstellungen importiert (${(result.quirks_imported || []).length} Quirk-Konfigs).`
-      ));
+      const result = await api("/api/config/import", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+      log(
+        box,
+        t(
+          `Imported settings (${(result.quirks_imported || []).length} quirk configs).`,
+          `Einstellungen importiert (${(result.quirks_imported || []).length} Quirk-Konfigs).`
+        )
+      );
       await Promise.all([refreshConfig(), refreshSystem()]);
-    } catch (e) { log(box, e.message); }
-    finally { setBusy(false); }
+    } catch (e) {
+      log(box, e.message);
+    } finally {
+      setBusy(false);
+    }
   });
 
   document.getElementById("btn-display-apply").addEventListener("click", async () => {
@@ -657,12 +738,22 @@
     const orientation = document.getElementById("orientation").value;
     setBusy(true);
     try {
-      const r = await api("/api/display", { method: "POST", body: JSON.stringify({ orientation }) });
+      const r = await api("/api/display", {
+        method: "POST",
+        body: JSON.stringify({ orientation }),
+      });
       if (r.ok) log(box, t("Applied.", "Übernommen."));
-      else log(box, r.stderr || r.stdout || t("Display change failed.", "Bildschirmänderung fehlgeschlagen."));
+      else
+        log(
+          box,
+          r.stderr || r.stdout || t("Display change failed.", "Bildschirmänderung fehlgeschlagen.")
+        );
       await refreshSystem();
-    } catch (e) { log(box, e.message); }
-    finally { setBusy(false); }
+    } catch (e) {
+      log(box, e.message);
+    } finally {
+      setBusy(false);
+    }
   });
 
   async function boot() {

@@ -3,7 +3,10 @@
 
 log() { printf '==> %s\n' "$*"; }
 warn() { printf 'warning: %s\n' "$*" >&2; }
-die() { printf 'error: %s\n' "$*" >&2; exit 1; }
+die() {
+  printf 'error: %s\n' "$*" >&2
+  exit 1
+}
 
 kiosk_home() {
   getent passwd "$KIOSK_USER" | cut -d: -f6
@@ -37,11 +40,11 @@ run_user_systemd() {
 }
 
 ensure_user_manager() {
-  local uid i
+  local uid
   uid="$(id -u "$KIOSK_USER")"
   loginctl enable-linger "$KIOSK_USER"
   systemctl start "user@${uid}.service" || true
-  for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+  for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
     if [[ -S "/run/user/${uid}/bus" ]]; then
       return 0
     fi

@@ -31,8 +31,8 @@ install_optional_plugins() {
     attempt=1
     while [[ "$attempt" -le 6 ]]; do
       if curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 --retry-max-time 90 \
-          --connect-timeout 20 --max-time 180 \
-          -o "$hub_installer" "$DARTS_HUB_URL" \
+        --connect-timeout 20 --max-time 180 \
+        -o "$hub_installer" "$DARTS_HUB_URL" \
         && run_as "$KIOSK_USER" bash -c "cd '${home}' && bash '${hub_installer}'"; then
         hub_ok=1
         break

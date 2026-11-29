@@ -1,0 +1,12 @@
+# Wiki changelog
+
+Documentation-only history for pages under [`wiki/`](https://github.com/Dad-Ju/autodarts-desktop/tree/main/wiki). Product releases stay in the repo [CHANGELOG.md](https://github.com/Dad-Ju/autodarts-desktop/blob/main/CHANGELOG.md).
+
+When you change a wiki page, append a short entry here in the same PR. Merges to `main` that touch `wiki/**` are published to the GitHub Wiki by the `wiki-sync` Action.
+
+## 2026-11-29 — release hygiene + quirks template
+
+- Document PR → squash → `main`, quality checks, and wiki sync in [Developing](Developing)
+- Link [ad-desktop-quirks](https://github.com/Dad-Ju/ad-desktop-quirks) template from [Quirks-Dev](Quirks-Dev), [Quirks](Quirks), [Home](Home), [Layout](Layout)
+- Note `wiki-sync` / `quality` workflows on [Layout](Layout)
+- Add this wiki CHANGELOG page

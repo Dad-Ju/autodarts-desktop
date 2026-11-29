@@ -33,3 +33,4 @@ First feature-complete quirks + Settings release (`VERSION` = 1.0.0).
 
 - Legacy setup env flags `UVC=` / `DARTS_HUB=` are still accepted and migrated into quirk state once on boot
 - Setup aliases `--uvc`, `--darts-hub`, `--ax900`, `--mt7601u`, and `--quirk <id>` still work for non-interactive installs
+- Contributor tooling (does not change kiosk runtime): `quality` CI (ShellCheck, shfmt, Ruff, Prettier), `wiki-sync` Action, [`wiki/CHANGELOG.md`](wiki/CHANGELOG.md)

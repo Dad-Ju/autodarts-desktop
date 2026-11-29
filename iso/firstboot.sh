@@ -116,13 +116,20 @@ run_logged() {
 
 echo "=== $(date -Is) autodarts first boot ==="
 dmesg -n 1 || true
-command -v setterm >/dev/null 2>&1 && setterm --blank 0 --powerdown 0 >&3 || true
-command -v chvt >/dev/null 2>&1 && chvt 1 || true
+if command -v setterm >/dev/null 2>&1; then
+  setterm --blank 0 --powerdown 0 >&3 || true
+fi
+if command -v chvt >/dev/null 2>&1; then
+  chvt 1 || true
+fi
 printf '\033[9;0]' >&3 || true
 
 if [[ -f /var/lib/autodarts-iso-setup.done ]]; then
   phase="$p_done"
-  st_net="+"; st_apt="+"; st_setup="+"; st_reboot="+"
+  st_net="+"
+  st_apt="+"
+  st_setup="+"
+  st_reboot="+"
   draw
   sleep 2
   exit 0

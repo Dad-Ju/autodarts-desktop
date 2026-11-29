@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Rewrite isolinux and grub menus for the Autodarts netinst image."""
+
 from __future__ import annotations
 
 import sys
@@ -21,9 +22,7 @@ def patch(root: Path) -> None:
 """
     txt = root / "isolinux" / "txt.cfg"
     if not txt.is_file():
-        raise SystemExit(
-            "isolinux/txt.cfg is missing; this is not the expected netinst layout"
-        )
+        raise SystemExit("isolinux/txt.cfg is missing; this is not the expected netinst layout")
     for cfg in (root / "isolinux").glob("*.cfg"):
         cfg.write_text(cfg.read_text().replace("menu default\n", ""), encoding="utf-8")
     body = txt.read_text(encoding="utf-8")
@@ -39,9 +38,7 @@ def patch(root: Path) -> None:
 
     grub = root / "boot" / "grub" / "grub.cfg"
     if not grub.is_file():
-        raise SystemExit(
-            "boot/grub/grub.cfg is missing; this is not the expected netinst layout"
-        )
+        raise SystemExit("boot/grub/grub.cfg is missing; this is not the expected netinst layout")
     text = grub.read_text(encoding="utf-8")
     entry = """menuentry 'Autodarts install' {
     linux    /install.amd/vmlinuz priority=high preseed/file=/cdrom/preseed.cfg vga=788 --- quiet

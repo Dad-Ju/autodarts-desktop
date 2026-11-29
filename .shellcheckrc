@@ -1,0 +1,7 @@
+# Project defaults for ShellCheck (CI + scripts/quality.sh).
+shell=bash
+# Dynamic quirk.env / state files are not present at lint time.
+disable=SC1091
+# Env assignments intentionally only apply to the forked install/uninstall bash.
+disable=SC2097
+disable=SC2098

@@ -4,7 +4,6 @@
 install_packages() {
   apt-get update
   local packages=()
-  local optional
   packages=(
     curl
     ca-certificates
@@ -165,7 +164,8 @@ EOF
 
   begin="# BEGIN autodarts-runner"
   end="# END autodarts-runner"
-  snippet="$(cat <<'EOF'
+  snippet="$(
+    cat <<'EOF'
 if [ -z "${XDG_RUNTIME_DIR:-}" ] && [ -d "/run/user/$(id -u)" ]; then
   export XDG_RUNTIME_DIR="/run/user/$(id -u)"
 fi
@@ -178,7 +178,7 @@ if [ -z "${DISPLAY:-}" ] && [ "${XDG_VTNR:-0}" = 1 ]; then
   sleep 2
 fi
 EOF
-)"
+  )"
   touch "${home}/.profile"
   chown "$KIOSK_USER:$(kiosk_group)" "${home}/.profile"
   upsert_block "${home}/.profile" "$begin" "$end" "$snippet" "$KIOSK_USER"

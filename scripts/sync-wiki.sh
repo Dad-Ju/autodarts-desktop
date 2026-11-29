@@ -34,8 +34,8 @@ if git diff --cached --quiet; then
 fi
 
 git -c user.name="${GIT_AUTHOR_NAME:-autodarts-wiki-sync}" \
-    -c user.email="${GIT_AUTHOR_EMAIL:-wiki-sync@localhost}" \
-    commit -m "Sync wiki from repo wiki/ tree"
+  -c user.email="${GIT_AUTHOR_EMAIL:-wiki-sync@localhost}" \
+  commit -m "Sync wiki from repo wiki/ tree"
 
 git push origin HEAD
 echo "Wiki synced."
