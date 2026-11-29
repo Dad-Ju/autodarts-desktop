@@ -11,6 +11,8 @@ install_packages() {
     unzip
     git
     python3
+    python3-cryptography
+    zip
     sudo
     libglib2.0-bin
     xserver-xorg

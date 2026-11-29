@@ -1,0 +1,698 @@
+#!/bin/bash
+# Collect a redacted diagnostics bundle for GitHub/Discord/support reports.
+set -u
+
+PRIVATEBIN_URL="${PRIVATEBIN_URL:-https://logs.juu.run/past/}"
+PRIVATEBIN_EXPIRE="${PRIVATEBIN_EXPIRE:-1week}"
+
+detect_ui_lang() {
+  local lang="${LANG:-}"
+  if [[ -f /etc/default/locale ]]; then
+    lang="$(sed -n 's/^LANG=//p' /etc/default/locale | tail -n 1 | tr -d '"' || true)"
+  fi
+  case "$lang" in
+    de_*|de.*) printf 'de' ;;
+    *) printf 'en' ;;
+  esac
+}
+
+UI_LANG="$(detect_ui_lang)"
+
+if [[ "$UI_LANG" == "de" ]]; then
+  TITLE="Autodarts Diagnose"
+  MODE_TEXT="Was soll gesammelt werden?"
+  MODE_COL1="Modus"
+  MODE_COL2="Beschreibung"
+  MODE_ALL="Autodarts + Darts-Hub (empfohlen)"
+  MODE_AD="Nur Autodarts"
+  MODE_DH="Nur Darts-Hub"
+  MODE_PROMPT="Diagnose-Modus wählen:"
+  MODE_ASK="Auswahl [1-3, Standard 1]: "
+  UPLOAD_WARN="Die geschwärzte Diagnose an einen Drittanbieter-Server senden?
+
+Server: https://logs.juu.run/ (PrivateBin)
+
+Die Daten werden auf diesem Gerät verschlüsselt und danach hochgeladen.
+Bei Upload wird die lokale Kopie gelöscht.
+Ohne Upload bleibt eine Zip unter ~/Tools/diagnostics/ für SSH/SFTP oder eigenen Upload.
+
+Wichtig:
+• Der Share-Link ist GROSS-/kleinschreibungsempfindlich.
+• Der Link kann später nicht erneut angezeigt werden — bitte sofort kopieren."
+  UPLOAD_OK="Zu logs.juu.run hochladen"
+  UPLOAD_CANCEL="Lokale Zip behalten"
+  UPLOAD_ASK="Zu Drittanbieter-Server logs.juu.run hochladen? [j/N]: "
+  CANCELED="Abgebrochen."
+  UPLOADING="Lade geschwärzte Diagnose zum Drittanbieter-Server ${PRIVATEBIN_URL} hoch ..."
+  UPLOADED_MSG_PREFIX="Hochgeladen auf Drittanbieter-Server logs.juu.run
+
+"
+  UPLOADED_MSG_SUFFIX="
+
+Lokale Diagnose-Dateien wurden nach dem Upload gelöscht.
+
+WICHTIG:
+• Link ist GROSS-/kleinschreibungsempfindlich.
+• Dieser Link wird hier nicht erneut angezeigt — jetzt kopieren und sicher aufbewahren.
+
+Im GitHub/Discord/Support teilen."
+  UPLOAD_FAIL_PREFIX="Upload fehlgeschlagen (Exit "
+  UPLOAD_FAIL_MID=").
+
+Lokale Zip behalten unter:
+"
+  UPLOAD_FAIL_SUFFIX="
+
+Per SSH/SFTP holen oder selbst mit einem anderen Dienst hochladen."
+  LOCAL_MSG_PREFIX="Diagnose-Zip lokal gespeichert (nicht hochgeladen):
+
+"
+  LOCAL_MSG_MID="
+
+Per SSH/SFTP als root holen, z. B.:
+scp root@"
+  LOCAL_MSG_SUFFIX=" .
+
+Oder die Zip selbst mit einem vertrauenswürdigen Dienst hochladen.
+Nur in privaten Support-Kanälen teilen, wenn unsicher."
+else
+  TITLE="Autodarts Diagnostics"
+  MODE_TEXT="Choose what to collect"
+  MODE_COL1="Mode"
+  MODE_COL2="Description"
+  MODE_ALL="Autodarts + Darts-Hub (recommended)"
+  MODE_AD="Autodarts only"
+  MODE_DH="Darts-Hub only"
+  MODE_PROMPT="Select diagnostics mode:"
+  MODE_ASK="Choice [1-3, default 1]: "
+  UPLOAD_WARN="Upload the redacted diagnostics to a third-party server?
+
+Server: https://logs.juu.run/ (PrivateBin)
+
+The paste is encrypted on this machine before upload.
+If you upload, the local copy is deleted afterwards.
+If you skip, a zip stays in ~/Tools/diagnostics/ for SSH/SFTP or your own upload.
+
+Important:
+• The share link is case-sensitive.
+• The link cannot be shown again later — copy it now."
+  UPLOAD_OK="Upload to logs.juu.run"
+  UPLOAD_CANCEL="Keep local zip"
+  UPLOAD_ASK="Upload to third-party server logs.juu.run ? [y/N]: "
+  CANCELED="Canceled."
+  UPLOADING="Uploading redacted diagnostics to third-party server ${PRIVATEBIN_URL} ..."
+  UPLOADED_MSG_PREFIX="Uploaded to third-party server logs.juu.run
+
+"
+  UPLOADED_MSG_SUFFIX="
+
+Local diagnostics files were removed after upload.
+
+IMPORTANT:
+• The link is case-sensitive.
+• This link will not be shown again — copy it now and keep it safe.
+
+Share this link in GitHub/Discord/support."
+  UPLOAD_FAIL_PREFIX="Upload failed (exit "
+  UPLOAD_FAIL_MID=").
+
+Local zip kept at:
+"
+  UPLOAD_FAIL_SUFFIX="
+
+Fetch it via SSH/SFTP, or upload it yourself with another service."
+  LOCAL_MSG_PREFIX="Diagnostics zip saved locally (not uploaded):
+
+"
+  LOCAL_MSG_MID="
+
+Get it via SSH/SFTP as root, for example:
+scp root@"
+  LOCAL_MSG_SUFFIX=" .
+
+Or upload the zip yourself with any service you trust.
+Share it only in private support channels if you are unsure."
+fi
+
+usage() {
+  cat <<'EOF'
+Usage: autodarts-diagnostics [options] [all|autodarts|dartshub]
+       autodarts-diagnostics --mode all|autodarts|dartshub [--upload|--no-upload]
+
+Modes:
+  all        Collect Autodarts + Darts-Hub data
+  autodarts  Collect only Autodarts-related data
+  dartshub   Collect only Darts-Hub-related data
+
+Options:
+  --mode MODE       Collection mode (same as positional)
+  --upload          Upload the redacted bundle to PrivateBin (logs.juu.run)
+  --no-upload       Do not upload
+  -h, --help        Show this help
+
+Without --mode/--upload flags, an interactive selector is shown.
+UI language follows the system locale (German when LANG starts with de_).
+EOF
+}
+
+choose_mode_interactive() {
+  if [[ -n "${DISPLAY:-}" ]] && command -v zenity >/dev/null 2>&1; then
+    local picked=""
+    picked="$(zenity --list \
+      --title="$TITLE" \
+      --text="$MODE_TEXT" \
+      --column="$MODE_COL1" --column="$MODE_COL2" \
+      "all" "$MODE_ALL" \
+      "autodarts" "$MODE_AD" \
+      "dartshub" "$MODE_DH" \
+      --height=320 --width=560 2>/dev/null || true)"
+    if [[ -n "$picked" ]]; then
+      echo "$picked"
+      return 0
+    fi
+    return 1
+  fi
+
+  if [[ -t 0 && -t 1 ]]; then
+    local answer=""
+    echo "$MODE_PROMPT"
+    echo "  1) all ($MODE_ALL)"
+    echo "  2) autodarts ($MODE_AD)"
+    echo "  3) dartshub ($MODE_DH)"
+    read -r -p "$MODE_ASK" answer
+    case "${answer:-1}" in
+      1) echo "all" ;;
+      2) echo "autodarts" ;;
+      3) echo "dartshub" ;;
+      *) echo "all" ;;
+    esac
+    return 0
+  fi
+
+  echo "all"
+}
+
+choose_upload_interactive() {
+  if [[ -n "${DISPLAY:-}" ]] && command -v zenity >/dev/null 2>&1; then
+    if zenity --question \
+      --title="$TITLE" \
+      --text="$UPLOAD_WARN" \
+      --ok-label="$UPLOAD_OK" \
+      --cancel-label="$UPLOAD_CANCEL" \
+      --width=560 2>/dev/null; then
+      echo "yes"
+    else
+      echo "no"
+    fi
+    return 0
+  fi
+
+  if [[ -t 0 && -t 1 ]]; then
+    local answer=""
+    echo
+    echo "$UPLOAD_WARN"
+    echo
+    read -r -p "$UPLOAD_ASK" answer
+    case "${answer}" in
+      y|Y|yes|YES|j|J|ja|JA) echo "yes" ;;
+      *) echo "no" ;;
+    esac
+    return 0
+  fi
+
+  echo "no"
+}
+
+mode=""
+do_upload=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    --mode)
+      mode="${2:-}"
+      shift 2
+      ;;
+    --upload)
+      do_upload="yes"
+      shift
+      ;;
+    --no-upload)
+      do_upload="no"
+      shift
+      ;;
+    all|autodarts|dartshub|darthub)
+      mode="$1"
+      shift
+      ;;
+    *)
+      echo "Unknown argument: $1"
+      usage
+      exit 2
+      ;;
+  esac
+done
+
+if [[ -z "$mode" ]]; then
+  mode="$(choose_mode_interactive || true)"
+fi
+if [[ -z "$mode" ]]; then
+  echo "$CANCELED"
+  exit 1
+fi
+
+case "$mode" in
+  all)
+    collect_autodarts=1
+    collect_dartshub=1
+    ;;
+  autodarts)
+    collect_autodarts=1
+    collect_dartshub=0
+    ;;
+  dartshub | darthub)
+    mode="dartshub"
+    collect_autodarts=0
+    collect_dartshub=1
+    ;;
+  *)
+    echo "Unknown mode: ${mode}"
+    usage
+    exit 2
+    ;;
+esac
+
+if [[ -z "$do_upload" ]]; then
+  do_upload="$(choose_upload_interactive || true)"
+fi
+case "${do_upload}" in
+  yes|no) ;;
+  *) do_upload="no" ;;
+esac
+
+if [[ "$(id -u)" -ne 0 ]]; then
+  if [[ "$do_upload" == "yes" ]]; then
+    exec sudo -n -- "$0" --mode "$mode" --upload
+  else
+    exec sudo -n -- "$0" --mode "$mode" --no-upload
+  fi
+fi
+
+ENV_FILE=/etc/autodarts-runner.env
+KIOSK_USER=""
+if [[ -f "$ENV_FILE" ]]; then
+  line="$(grep -E '^KIOSK_USER=' "$ENV_FILE" | tail -n 1 || true)"
+  KIOSK_USER="${line#KIOSK_USER=}"
+  KIOSK_USER="${KIOSK_USER#\'}"
+  KIOSK_USER="${KIOSK_USER%\'}"
+  KIOSK_USER="${KIOSK_USER#\"}"
+  KIOSK_USER="${KIOSK_USER%\"}"
+fi
+
+if [[ -z "$KIOSK_USER" ]] || ! id "$KIOSK_USER" >/dev/null 2>&1; then
+  echo "No valid KIOSK_USER in ${ENV_FILE}."
+  exit 1
+fi
+
+HOME_DIR="$(getent passwd "$KIOSK_USER" | cut -d: -f6)"
+if [[ -z "$HOME_DIR" ]]; then
+  echo "Could not resolve home directory for ${KIOSK_USER}."
+  exit 1
+fi
+
+ts="$(date +%Y%m%d-%H%M%S)"
+work="$(mktemp -d)"
+bundle_dir="${work}/autodarts-diagnostics-${mode}-${ts}"
+mkdir -p "${bundle_dir}"
+
+cleanup() {
+  rm -rf "$work"
+}
+trap cleanup EXIT
+
+redact_to() {
+  local src="$1"
+  local dst="$2"
+  if [[ ! -f "$src" ]]; then
+    return 0
+  fi
+  mkdir -p "$(dirname "$dst")"
+  if command -v python3 >/dev/null 2>&1; then
+    python3 - "$src" "$dst" <<'PY'
+import ipaddress
+import re
+import sys
+from pathlib import Path
+
+src = Path(sys.argv[1])
+dst = Path(sys.argv[2])
+text = src.read_text(encoding="utf-8", errors="replace")
+
+# Generic sensitive tokens
+patterns = [
+    (re.compile(r'(?i)\b(authorization\s*[:=]\s*bearer\s+)[^\s"\'`]+'), r'\1[redacted]'),
+    (re.compile(r'(?i)\b(api[_-]?key\s*[:=]\s*)[^\s"\'`,]+'), r'\1[redacted]'),
+    (re.compile(r'(?i)\b(token\s*[:=]\s*)[^\s"\'`,]+'), r'\1[redacted]'),
+    (re.compile(r'(?i)\b(secret\s*[:=]\s*)[^\s"\'`,]+'), r'\1[redacted]'),
+    (re.compile(r'(?i)\b(password\s*[:=]\s*)[^\s"\'`,]+'), r'\1[redacted]'),
+]
+for rx, repl in patterns:
+    text = rx.sub(repl, text)
+
+# Email addresses
+text = re.sub(r'(?i)\b[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}\b', '[redacted-email]', text)
+
+ip_rx = re.compile(r'\b(?:\d{1,3}\.){3}\d{1,3}\b')
+def redact_ip(match):
+    raw = match.group(0)
+    try:
+        ip = ipaddress.ip_address(raw)
+    except Exception:
+        return raw
+    # Keep local/private ranges, redact global-ish addresses.
+    if ip.is_private or ip.is_loopback or ip.is_link_local:
+        return raw
+    return '[redacted-public-ip]'
+
+text = ip_rx.sub(redact_ip, text)
+dst.write_text(text, encoding="utf-8")
+PY
+  else
+    # Basic fallback if python3 is unavailable.
+    sed -E \
+      -e 's/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/[redacted-email]/g' \
+      -e 's/(api[_-]?key[[:space:]]*[:=][[:space:]]*)[^[:space:],"]+/\1[redacted]/Ig' \
+      -e 's/(token[[:space:]]*[:=][[:space:]]*)[^[:space:],"]+/\1[redacted]/Ig' \
+      -e 's/(secret[[:space:]]*[:=][[:space:]]*)[^[:space:],"]+/\1[redacted]/Ig' \
+      -e 's/(password[[:space:]]*[:=][[:space:]]*)[^[:space:],"]+/\1[redacted]/Ig' \
+      "$src" >"$dst"
+  fi
+}
+
+collect_cmd() {
+  local out="$1"
+  shift
+  {
+    echo "+ $*"
+    "$@" 2>&1
+  } >"$out"
+}
+
+mkdir -p "${bundle_dir}/logs" "${bundle_dir}/system" "${bundle_dir}/notes"
+
+collect_cmd "${bundle_dir}/system/date.txt" date -Is
+collect_cmd "${bundle_dir}/system/uname.txt" uname -a
+collect_cmd "${bundle_dir}/system/lsblk.txt" lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINT,MODEL
+collect_cmd "${bundle_dir}/system/ip_addr.txt" ip addr
+collect_cmd "${bundle_dir}/system/ip_route.txt" ip route
+collect_cmd "${bundle_dir}/system/memory.txt" free -h
+collect_cmd "${bundle_dir}/system/disk_usage.txt" df -hT
+
+if [[ -f /etc/os-release ]]; then
+  cp /etc/os-release "${bundle_dir}/system/os-release.txt"
+fi
+
+if [[ "$collect_autodarts" -eq 1 ]]; then
+  if [[ -f /etc/autodarts-runner.env ]]; then
+    redact_to /etc/autodarts-runner.env "${bundle_dir}/system/autodarts-runner.env.txt"
+  fi
+
+  if command -v journalctl >/dev/null 2>&1; then
+    collect_cmd "${bundle_dir}/logs/journal-autodarts-runner.txt" journalctl -u autodarts-runner.service -b --no-pager
+    collect_cmd "${bundle_dir}/logs/journal-autodarts-maintain.txt" journalctl -u autodarts-maintain.service -b --no-pager
+  fi
+
+  for f in /var/log/autodarts-firstboot.log /var/log/autodarts-maintain.log; do
+    if [[ -f "$f" ]]; then
+      redact_to "$f" "${bundle_dir}/logs/$(basename "$f")"
+    fi
+  done
+
+  if [[ -x "${HOME_DIR}/.local/bin/autodarts" ]]; then
+    collect_cmd "${bundle_dir}/system/autodarts-version.txt" runuser -u "$KIOSK_USER" -- "${HOME_DIR}/.local/bin/autodarts" --version
+  fi
+
+  if [[ -f "${HOME_DIR}/.config/autodarts/config.toml" ]]; then
+    redact_to "${HOME_DIR}/.config/autodarts/config.toml" "${bundle_dir}/logs/config.toml"
+  fi
+
+  if [[ -d "${HOME_DIR}/.local/share/autodarts" ]]; then
+    find "${HOME_DIR}/.local/share/autodarts" -maxdepth 4 -type f \( -name '*.log' -o -name '*.txt' \) >"${work}/autodarts-log-files.txt" || true
+    while IFS= read -r lf; do
+      [[ -f "$lf" ]] || continue
+      rel="${lf#${HOME_DIR}/}"
+      redact_to "$lf" "${bundle_dir}/logs/user/${rel}"
+    done <"${work}/autodarts-log-files.txt"
+  fi
+fi
+
+# Darts-Hub logs and config (if installed)
+if [[ "$collect_dartshub" -eq 1 && -d "${HOME_DIR}/darts-hub" ]]; then
+  mkdir -p "${bundle_dir}/logs/darts-hub"
+  if [[ -f "${HOME_DIR}/darts-hub/config.json" ]]; then
+    redact_to "${HOME_DIR}/darts-hub/config.json" "${bundle_dir}/logs/darts-hub/config.json"
+  fi
+  if [[ -f "${HOME_DIR}/darts-hub/apps-downloadable.json" ]]; then
+    redact_to "${HOME_DIR}/darts-hub/apps-downloadable.json" "${bundle_dir}/logs/darts-hub/apps-downloadable.json"
+  fi
+  if [[ -f "${HOME_DIR}/darts-hub/apps-private.json" ]]; then
+    redact_to "${HOME_DIR}/darts-hub/apps-private.json" "${bundle_dir}/logs/darts-hub/apps-private.json"
+  fi
+  find "${HOME_DIR}/darts-hub" -maxdepth 4 -type f \( -name '*.log' -o -name '*.txt' \) >"${work}/darts-hub-log-files.txt" || true
+  while IFS= read -r lf; do
+    [[ -f "$lf" ]] || continue
+    rel="${lf#${HOME_DIR}/darts-hub/}"
+    redact_to "$lf" "${bundle_dir}/logs/darts-hub/files/${rel}"
+  done <"${work}/darts-hub-log-files.txt"
+fi
+
+cat >"${bundle_dir}/notes/README.txt" <<EOF
+Autodarts diagnostics bundle
+Generated: $(date -Is)
+Kiosk user: ${KIOSK_USER}
+Mode: ${mode}
+
+This bundle is auto-redacted:
+- email addresses
+- obvious token/secret/password/api_key fields
+- public IP addresses (private/local IPs kept)
+
+Included data:
+- system state
+$( [[ "$collect_autodarts" -eq 1 ]] && echo "- Autodarts config/log files" || true )
+$( [[ "$collect_dartshub" -eq 1 ]] && echo "- Darts-Hub config/log files (if installed)" || true )
+
+Share this file in GitHub/Discord issues.
+Do not post it publicly if you are unsure.
+EOF
+
+out_dir="${HOME_DIR}/Tools/diagnostics"
+install -d -o "$KIOSK_USER" -g "$(id -gn "$KIOSK_USER")" "$out_dir"
+archive_name="autodarts-diagnostics-${mode}-${ts}.zip"
+archive="${out_dir}/${archive_name}"
+# Always build the archive in the work dir first; persist only when not uploading.
+work_archive="${work}/${archive_name}"
+if ! command -v zip >/dev/null 2>&1; then
+  echo "ERROR: zip is required to save local diagnostics." >&2
+  exit 1
+fi
+(
+  cd "$work"
+  zip -qr "$work_archive" "$(basename "$bundle_dir")"
+)
+
+upload_privatebin() {
+  local archive_path="$1"
+  local paste_path="$2"
+  python3 - "$PRIVATEBIN_URL" "$PRIVATEBIN_EXPIRE" "$archive_path" "$paste_path" <<'PY'
+import base64
+import hashlib
+import json
+import os
+import re
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+import zlib
+from pathlib import Path
+
+server = sys.argv[1].rstrip("/") + "/"
+expire = sys.argv[2]
+archive = Path(sys.argv[3])
+paste_file = Path(sys.argv[4])
+
+try:
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+except Exception as exc:  # pragma: no cover
+    print(f"ERROR: python3 cryptography is required for PrivateBin upload ({exc})", file=sys.stderr)
+    sys.exit(3)
+
+ALPH = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
+
+def b58encode(data: bytes) -> str:
+    n = int.from_bytes(data, "big")
+    out = []
+    while n:
+        n, r = divmod(n, 58)
+        out.append(ALPH[r])
+    pad = 0
+    for b in data:
+        if b == 0:
+            pad += 1
+        else:
+            break
+    return ("1" * pad) + ("".join(reversed(out)) or "")
+
+def build_paste_text() -> str:
+    parts = [
+        "Autodarts diagnostics (redacted)",
+        f"Local archive: {archive}",
+        f"Size: {archive.stat().st_size} bytes",
+        "",
+        paste_file.read_text(encoding="utf-8", errors="replace"),
+    ]
+    body = "\n".join(parts)
+    # Keep under common PrivateBin defaults (~10 MiB). Leave headroom for JSON/crypto.
+    max_chars = 7 * 1024 * 1024
+    if len(body) > max_chars:
+        body = body[:max_chars] + "\n\n[truncated: paste exceeded size limit]\n"
+    return body
+
+def create_paste(text: str) -> str:
+    key = os.urandom(32)
+    iv = os.urandom(16)
+    salt = os.urandom(8)
+    iterations = 100000
+    derived = hashlib.pbkdf2_hmac("sha256", key, salt, iterations, dklen=32)
+    adata = [
+        [
+            base64.b64encode(iv).decode(),
+            base64.b64encode(salt).decode(),
+            iterations,
+            256,
+            128,
+            "aes",
+            "gcm",
+            "zlib",
+        ],
+        "plaintext",
+        0,
+        0,
+    ]
+    plain = json.dumps({"paste": text}, separators=(",", ":")).encode()
+    compressor = zlib.compressobj(wbits=-zlib.MAX_WBITS)
+    compressed = compressor.compress(plain) + compressor.flush()
+    aad = json.dumps(adata, separators=(",", ":")).encode()
+    ct = AESGCM(derived).encrypt(iv, compressed, aad)
+    payload = {
+        "v": 2,
+        "adata": adata,
+        "ct": base64.b64encode(ct).decode(),
+        "meta": {"expire": expire},
+    }
+    raw = json.dumps(payload, separators=(",", ":")).encode()
+    req = urllib.request.Request(
+        server,
+        data=raw,
+        method="POST",
+        headers={
+            "Content-Type": "application/json",
+            "X-Requested-With": "JSONHttpRequest",
+            "Accept": "application/json",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            body = resp.read().decode()
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode(errors="replace")
+        raise SystemExit(f"ERROR: PrivateBin HTTP {exc.code}: {detail}") from exc
+    except Exception as exc:
+        raise SystemExit(f"ERROR: PrivateBin upload failed: {exc}") from exc
+
+    try:
+        obj = json.loads(body)
+    except Exception as exc:
+        raise SystemExit(f"ERROR: invalid PrivateBin response: {body[:300]}") from exc
+    if obj.get("status") != 0 or not obj.get("id"):
+        msg = obj.get("message") or body
+        raise SystemExit(f"ERROR: PrivateBin rejected paste: {msg}")
+    return f"{server}?{obj['id']}#{b58encode(key)}"
+
+def shorten_via_shlink(native_url: str) -> str | None:
+    # PrivateBin Shlink proxy: GET ?shortenviashlink&link=<urlencoded native URL>
+    shortener = f"{server}?shortenviashlink&link={urllib.parse.quote(native_url, safe='')}"
+    req = urllib.request.Request(
+        shortener,
+        headers={
+            "Accept": "text/html, application/xhtml+xml, application/xml, application/json",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            body = resp.read().decode(errors="replace")
+    except Exception:
+        return None
+    matches = re.findall(r'https?://[^\s"<]+', body)
+    if not matches:
+        return None
+    # Prefer the shortest absolute URL (same heuristic as PrivateBin JS).
+    matches.sort(key=len)
+    return matches[0]
+
+native = create_paste(build_paste_text())
+short = shorten_via_shlink(native)
+print(short or native)
+PY
+}
+
+show_info() {
+  local text="$1"
+  echo "$text"
+  if [[ -n "${DISPLAY:-}" ]] && command -v zenity >/dev/null 2>&1; then
+    # Prefer the kiosk user session so zenity can talk to the desktop.
+    if [[ "$(id -u)" -eq 0 ]]; then
+      runuser -u "$KIOSK_USER" -- env DISPLAY="${DISPLAY:-:0}" \
+        zenity --info --title="$TITLE" --text="$text" --width=560 2>/dev/null || true
+    else
+      zenity --info --title="$TITLE" --text="$text" --width=560 2>/dev/null || true
+    fi
+  fi
+}
+
+if [[ "$do_upload" == "yes" ]]; then
+  echo
+  echo "$UPLOADING"
+  paste_dump="${work}/paste.txt"
+  {
+    echo "=== notes/README.txt ==="
+    cat "${bundle_dir}/notes/README.txt"
+    echo
+    find "${bundle_dir}" -type f ! -path '*/notes/README.txt' | sort | while IFS= read -r f; do
+      rel="${f#${bundle_dir}/}"
+      echo "=== ${rel} ==="
+      # Cap each file so a single huge journal cannot blow the paste.
+      head -c 262144 "$f"
+      echo
+      echo
+    done
+  } >"$paste_dump"
+
+  if link="$(upload_privatebin "$work_archive" "$paste_dump")"; then
+    # Successful upload: drop local copies; temp work dir is removed on EXIT.
+    rm -f "$work_archive" "$archive" "${archive}.url" 2>/dev/null || true
+    show_info "${UPLOADED_MSG_PREFIX}${link}${UPLOADED_MSG_SUFFIX}"
+  else
+    status=$?
+    install -m 0644 -o "$KIOSK_USER" -g "$(id -gn "$KIOSK_USER")" "$work_archive" "$archive"
+    show_info "${UPLOAD_FAIL_PREFIX}${status}${UPLOAD_FAIL_MID}${archive}${UPLOAD_FAIL_SUFFIX}"
+    exit "$status"
+  fi
+else
+  install -m 0644 -o "$KIOSK_USER" -g "$(id -gn "$KIOSK_USER")" "$work_archive" "$archive"
+  host_ip="$(hostname -I 2>/dev/null | awk '{print $1}')"
+  show_info "${LOCAL_MSG_PREFIX}${archive}${LOCAL_MSG_MID}${host_ip:-HOST}:${archive}${LOCAL_MSG_SUFFIX}"
+fi

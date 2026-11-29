@@ -162,7 +162,7 @@ Chrome on the local board page. The status bar stays visible under the window.
 
 ![Board](share/screenshots/board.png)
 
-Tools holds Terminal, AnyDesk, Update, and Display.
+Tools holds Terminal, AnyDesk, Diagnostics, Update, and Display.
 
 ![Tools](share/screenshots/tools.png)
 
@@ -177,6 +177,8 @@ The title-bar buttons close, minimize, and maximize a window. Alt+F4 or Ctrl+Alt
 | Display / Bildschirm | Turns the monitor. Landscape, portrait left, portrait right, or upside down. The choice is kept |
 | Chrome Restart / Chrome Neustarten | Close Chromium if it is open, then open the play page |
 | Restart / Neustarten, Shutdown / Herunterfahren | Power actions, no password |
+
+Diagnostics is in Tools. It builds a redacted support bundle and asks what to collect (`all`, `autodarts`, `dartshub`). The prompts follow the system language (German when `LANG` starts with `de_`). Before any upload it warns that [logs.juu.run](https://logs.juu.run/) is a third-party PrivateBin server. If you upload, the local copy is deleted and you get a short share link that is case-sensitive and will not be shown again. If you skip, the zip stays in `~/Tools/diagnostics/` for SSH/SFTP or your own upload. CLI flags: `--upload` / `--no-upload`. `darthub` is accepted as an alias for `dartshub`. Public IPs, obvious token/password fields, and email addresses are redacted.
 
 Update installs available apt packages, drops the package cache, and removes packages that are no longer needed. Debian keeps the running kernel and the newest one. It replaces the board only when that check downloads a newer release, then restarts the board. Each boot also caps the system journal, rotates the kiosk logs, clears temporary files and crash dumps, and trims Chromium's cache when it grows past 200 MB. Saved sign-in and the board calibration stay.
 
@@ -241,6 +243,7 @@ On boot, `autodarts-runner.service` runs `setup.sh boot`. That fast-forwards `/o
 | `bin/autodarts-panel-host` | Hostname and IP address for the bar |
 | `bin/autodarts-anydesk` | Starts AnyDesk in the tray |
 | `bin/autodarts-update` | Apt upgrade, then the board when a newer release is available |
+| `bin/autodarts-diagnostics` | Collects a redacted diagnostics bundle for bug reports |
 | `bin/autodarts-wallpaper` | Next community wallpaper |
 | `bin/autodarts-display` | Turns the monitor and keeps the choice |
 | `bin/autodarts-maintain` | Journal cap, log rotation, and boot cleanup |

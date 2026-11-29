@@ -134,11 +134,18 @@ install_desktop() {
   install_anydesk
   install -m 0755 -o root -g root \
     "${ROOT}/bin/autodarts-update" /usr/local/bin/autodarts-update
+  install -m 0755 -o root -g root \
+    "${ROOT}/bin/autodarts-diagnostics" /usr/local/bin/autodarts-diagnostics
   cat >/etc/sudoers.d/autodarts-update <<EOF
 ${KIOSK_USER} ALL=(root) NOPASSWD: /usr/local/bin/autodarts-update
 EOF
   chmod 0440 /etc/sudoers.d/autodarts-update
   visudo -cf /etc/sudoers.d/autodarts-update >/dev/null
+  cat >/etc/sudoers.d/autodarts-diagnostics <<EOF
+${KIOSK_USER} ALL=(root) NOPASSWD: /usr/local/bin/autodarts-diagnostics
+EOF
+  chmod 0440 /etc/sudoers.d/autodarts-diagnostics
+  visudo -cf /etc/sudoers.d/autodarts-diagnostics >/dev/null
   cat >"${tools}/.directory" <<'EOF'
 [Desktop Entry]
 Icon=folder
@@ -158,6 +165,7 @@ EOF
   write_desktop_entry "06-shutdown.desktop" "Shutdown" "Herunterfahren" "/usr/local/bin/autodarts-power shutdown" "${icons}/shutdown.png"
   place_desktop_icons "$home"
   write_desktop_entry "01-terminal.desktop" "Terminal" "Terminal" "/usr/bin/xfce4-terminal" "utilities-terminal" "$tools"
+  write_desktop_entry "05-diagnostics.desktop" "Diagnostics" "Diagnose" "/usr/bin/xfce4-terminal --hold -e /usr/local/bin/autodarts-diagnostics" "text-x-generic" "$tools"
   write_desktop_entry "03-update.desktop" "Update" "Aktualisieren" "/usr/bin/xfce4-terminal --hold -e /usr/local/bin/autodarts-update" "system-software-update" "$tools"
   write_desktop_entry "04-display.desktop" "Display" "Bildschirm" "/usr/local/bin/autodarts-display" "preferences-desktop-display" "$tools"
   rm -f "${home}/Desktop/04-network.desktop" \
