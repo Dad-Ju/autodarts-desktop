@@ -116,8 +116,7 @@ stamp_desktop_order() {
     "${home}/Desktop/03-tools.desktop" \
     "${home}/Desktop"/quirk-*-launcher.desktop \
     "${home}/Desktop/04-reboot.desktop" \
-    "${home}/Desktop/05-shutdown.desktop"
-  do
+    "${home}/Desktop/05-shutdown.desktop"; do
     [[ -e "$path" ]] || continue
     touch -d "2020-01-01 00:00:0${n}" "$path"
     n=$((n + 1))

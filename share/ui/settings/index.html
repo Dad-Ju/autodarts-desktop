@@ -1,135 +1,156 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="referrer" content="no-referrer" />
-  <title>Autodarts Settings</title>
-  <link rel="stylesheet" href="/ui/design.css" />
-</head>
-<body>
-  <div class="ad-shell">
-    <header class="ad-header">
-      <div>
-        <div class="ad-brand" id="brand">Autodarts Settings</div>
-        <div class="ad-sub" id="subtitle">Versions · Quirks · Config · Display</div>
-      </div>
-      <div class="ad-header-right">
-        <button class="ad-btn ad-btn-sm" id="btn-advanced" type="button">Advanced</button>
-        <div class="ad-status" id="connStatus" data-tone="warn">Connecting…</div>
-      </div>
-    </header>
-
-    <nav class="ad-tabs" role="tablist">
-      <button class="ad-tab" role="tab" data-tab="update" aria-selected="true" id="tab-update">Versions</button>
-      <button class="ad-tab" role="tab" data-tab="quirks" aria-selected="false" id="tab-quirks">Quirks</button>
-      <button class="ad-tab" role="tab" data-tab="config" aria-selected="false" id="tab-config">Config</button>
-      <button class="ad-tab" role="tab" data-tab="display" aria-selected="false" id="tab-display">Display</button>
-    </nav>
-
-    <section class="ad-panel active" id="panel-update" role="tabpanel">
-      <h2 id="update-title">Versions &amp; update</h2>
-      <p class="lead" id="update-lead">Installed software versions and update sources.</p>
-      <table class="ad-table ad-kv" id="sys-table">
-        <tbody id="sys-grid"></tbody>
-      </table>
-      <div class="ad-actions">
-        <button class="ad-btn ad-btn-primary" id="btn-update">Run update</button>
-      </div>
-      <pre class="ad-log" id="update-log"></pre>
-    </section>
-
-    <section class="ad-panel" id="panel-quirks" role="tabpanel">
-      <h2 id="quirks-title">Quirks</h2>
-      <p class="lead" id="quirks-lead">Builtin and catalog packages. Enable, configure, or remove without reinstalling the kiosk.</p>
-      <div class="ad-toolbar">
-        <div class="ad-field ad-field-grow">
-          <label for="quirk-search" id="lbl-search">Search</label>
-          <input type="text" id="quirk-search" placeholder="Filter by id or name" />
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Autodarts Settings</title>
+    <link rel="stylesheet" href="/ui/design.css" />
+  </head>
+  <body>
+    <div class="ad-shell">
+      <header class="ad-header">
+        <div>
+          <div class="ad-brand" id="brand">Autodarts Settings</div>
+          <div class="ad-sub" id="subtitle">Versions · Quirks · Config · Display</div>
         </div>
-        <div class="ad-actions ad-actions-inline">
-          <button class="ad-btn" id="btn-quirks-update">Update enabled</button>
-          <button class="ad-btn" id="btn-dev-toggle" type="button" hidden>Quirk developer mode</button>
+        <div class="ad-header-right">
+          <button class="ad-btn ad-btn-sm" id="btn-advanced" type="button">Advanced</button>
+          <div class="ad-status" id="connStatus" data-tone="warn">Connecting…</div>
         </div>
-      </div>
-      <div class="ad-danger-box" id="dev-warn" hidden></div>
-      <div id="dev-tools" class="ad-dev-tools" hidden>
-        <button class="ad-btn" id="btn-import" type="button" aria-expanded="false">Import quirk…</button>
-        <div id="import-box" class="ad-import-box" hidden>
-          <div class="ad-field">
-            <label for="import-kind" id="lbl-import-kind">Source</label>
-            <select id="import-kind">
-              <option value="git">GitHub / git URL</option>
-              <option value="zip">Local zip path</option>
-            </select>
-          </div>
-          <div class="ad-field">
-            <label for="import-src" id="lbl-import-src">URL or path</label>
-            <input type="text" id="import-src" />
-          </div>
-          <div class="ad-field" id="import-branch-field">
-            <label for="import-branch" id="lbl-import-branch">Git branch</label>
-            <input type="text" id="import-branch" placeholder="main" />
+      </header>
+
+      <nav class="ad-tabs" role="tablist">
+        <button class="ad-tab" role="tab" data-tab="update" aria-selected="true" id="tab-update">
+          Versions
+        </button>
+        <button class="ad-tab" role="tab" data-tab="quirks" aria-selected="false" id="tab-quirks">
+          Quirks
+        </button>
+        <button class="ad-tab" role="tab" data-tab="config" aria-selected="false" id="tab-config">
+          Config
+        </button>
+        <button class="ad-tab" role="tab" data-tab="display" aria-selected="false" id="tab-display">
+          Display
+        </button>
+      </nav>
+
+      <section class="ad-panel active" id="panel-update" role="tabpanel">
+        <h2 id="update-title">Versions &amp; update</h2>
+        <p class="lead" id="update-lead">Installed software versions and update sources.</p>
+        <table class="ad-table ad-kv" id="sys-table">
+          <tbody id="sys-grid"></tbody>
+        </table>
+        <div class="ad-actions">
+          <button class="ad-btn ad-btn-primary" id="btn-update">Run update</button>
+        </div>
+        <pre class="ad-log" id="update-log"></pre>
+      </section>
+
+      <section class="ad-panel" id="panel-quirks" role="tabpanel">
+        <h2 id="quirks-title">Quirks</h2>
+        <p class="lead" id="quirks-lead">
+          Builtin and catalog packages. Enable, configure, or remove without reinstalling the kiosk.
+        </p>
+        <div class="ad-toolbar">
+          <div class="ad-field ad-field-grow">
+            <label for="quirk-search" id="lbl-search">Search</label>
+            <input type="text" id="quirk-search" placeholder="Filter by id or name" />
           </div>
           <div class="ad-actions ad-actions-inline">
-            <button class="ad-btn ad-btn-primary" id="btn-import-run" type="button">Run import</button>
+            <button class="ad-btn" id="btn-quirks-update">Update enabled</button>
+            <button class="ad-btn" id="btn-dev-toggle" type="button" hidden>
+              Quirk developer mode
+            </button>
           </div>
         </div>
-      </div>
-      <div class="ad-table-wrap">
-        <table class="ad-table" id="quirks-table">
-          <thead>
-            <tr>
-              <th>ID</th>
-              <th id="th-name">Name</th>
-              <th id="th-cat">Catalog</th>
-              <th id="th-inst">Installed</th>
-              <th id="th-en">Enabled</th>
-              <th id="th-actions"></th>
-            </tr>
-          </thead>
-          <tbody></tbody>
-        </table>
-      </div>
-      <pre class="ad-log" id="quirks-log"></pre>
-    </section>
+        <div class="ad-danger-box" id="dev-warn" hidden></div>
+        <div id="dev-tools" class="ad-dev-tools" hidden>
+          <button class="ad-btn" id="btn-import" type="button" aria-expanded="false">
+            Import quirk…
+          </button>
+          <div id="import-box" class="ad-import-box" hidden>
+            <div class="ad-field">
+              <label for="import-kind" id="lbl-import-kind">Source</label>
+              <select id="import-kind">
+                <option value="git">GitHub / git URL</option>
+                <option value="zip">Local zip path</option>
+              </select>
+            </div>
+            <div class="ad-field">
+              <label for="import-src" id="lbl-import-src">URL or path</label>
+              <input type="text" id="import-src" />
+            </div>
+            <div class="ad-field" id="import-branch-field">
+              <label for="import-branch" id="lbl-import-branch">Git branch</label>
+              <input type="text" id="import-branch" placeholder="main" />
+            </div>
+            <div class="ad-actions ad-actions-inline">
+              <button class="ad-btn ad-btn-primary" id="btn-import-run" type="button">
+                Run import
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="ad-table-wrap">
+          <table class="ad-table" id="quirks-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th id="th-name">Name</th>
+                <th id="th-cat">Catalog</th>
+                <th id="th-inst">Installed</th>
+                <th id="th-en">Enabled</th>
+                <th id="th-actions"></th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <pre class="ad-log" id="quirks-log"></pre>
+      </section>
 
-    <section class="ad-panel" id="panel-config" role="tabpanel">
-      <h2 id="config-title">Config</h2>
-      <p class="lead" id="config-lead">Core kiosk settings. Open a quirk’s Settings from the Quirks tab when it has configurable fields.</p>
-      <h3 id="core-heading">Core</h3>
-      <form id="config-form" class="ad-grid"></form>
-      <div id="quirk-config-panel" hidden>
-        <h3 id="quirk-config-heading">Quirk</h3>
-        <form id="quirk-config-form" class="ad-grid"></form>
-      </div>
-      <div class="ad-actions">
-        <button class="ad-btn ad-btn-primary" id="btn-config-save" type="button">Save</button>
-        <button class="ad-btn" id="btn-config-export" type="button">Export</button>
-        <button class="ad-btn" id="btn-config-import" type="button">Import</button>
-      </div>
-      <input type="file" id="config-import-file" accept="application/json,.json" hidden />
-      <pre class="ad-log" id="config-log"></pre>
-    </section>
+      <section class="ad-panel" id="panel-config" role="tabpanel">
+        <h2 id="config-title">Config</h2>
+        <p class="lead" id="config-lead">
+          Core kiosk settings. Open a quirk’s Settings from the Quirks tab when it has configurable
+          fields.
+        </p>
+        <h3 id="core-heading">Core</h3>
+        <form id="config-form" class="ad-grid"></form>
+        <div id="quirk-config-panel" hidden>
+          <h3 id="quirk-config-heading">Quirk</h3>
+          <form id="quirk-config-form" class="ad-grid"></form>
+        </div>
+        <div class="ad-actions">
+          <button class="ad-btn ad-btn-primary" id="btn-config-save" type="button">Save</button>
+          <button class="ad-btn" id="btn-config-export" type="button">Export</button>
+          <button class="ad-btn" id="btn-config-import" type="button">Import</button>
+        </div>
+        <input type="file" id="config-import-file" accept="application/json,.json" hidden />
+        <pre class="ad-log" id="config-log"></pre>
+      </section>
 
-    <section class="ad-panel" id="panel-display" role="tabpanel">
-      <h2 id="display-title">Display</h2>
-      <p class="lead" id="display-lead">Rotate the monitor. Touch matrix follows when possible.</p>
-      <div class="ad-field">
-        <label for="orientation" id="lbl-orientation">Orientation</label>
-        <select id="orientation">
-          <option value="normal">Landscape / Querformat</option>
-          <option value="left">Portrait left / Hochformat links</option>
-          <option value="right">Portrait right / Hochformat rechts</option>
-          <option value="inverted">Upside down / Kopfüber</option>
-        </select>
-      </div>
-      <div class="ad-actions">
-        <button class="ad-btn ad-btn-primary" id="btn-display-apply" type="button">Apply</button>
-      </div>
-      <pre class="ad-log" id="display-log"></pre>
-    </section>
-  </div>
-  <script src="/ui/settings/app.js"></script>
-</body>
+      <section class="ad-panel" id="panel-display" role="tabpanel">
+        <h2 id="display-title">Display</h2>
+        <p class="lead" id="display-lead">
+          Rotate the monitor. Touch matrix follows when possible.
+        </p>
+        <div class="ad-field">
+          <label for="orientation" id="lbl-orientation">Orientation</label>
+          <select id="orientation">
+            <option value="normal">Landscape / Querformat</option>
+            <option value="left">Portrait left / Hochformat links</option>
+            <option value="right">Portrait right / Hochformat rechts</option>
+            <option value="inverted">Upside down / Kopfüber</option>
+          </select>
+        </div>
+        <div class="ad-actions">
+          <button class="ad-btn ad-btn-primary" id="btn-display-apply" type="button">Apply</button>
+        </div>
+        <pre class="ad-log" id="display-log"></pre>
+      </section>
+    </div>
+    <script src="/ui/settings/app.js"></script>
+  </body>
 </html>

@@ -35,18 +35,28 @@ See [wiki Layout](wiki/Layout.md).
 
 ## Habits
 
-- Bash: `set -euo pipefail`; match existing `log` / `warn` style
+- Work on a feature branch; open a PR to `main` (squash-merge). Do **not** push straight to `main` — kiosks pull it
+- Bash: `set -euo pipefail`; match existing `log` / `warn` style; keep `./scripts/quality.sh` / CI green
 - Out-of-tree kernel modules: skip cleanly when Secure Boot is on
 - No secrets in the repo
 - User-facing change → wiki (README only for why / quickstart / version) + [`CHANGELOG.md`](CHANGELOG.md) under current `VERSION / codename`
+- Wiki/docs-only change → update the page + [`wiki/CHANGELOG.md`](wiki/CHANGELOG.md)
 - Soft (minor/patch) updates must not require migrations; majors add `migrations/NNN-….sh` when needed
 - Do not expand into unrelated refactors or “while I’m here” cleanups unless asked
 - Test expectations: [wiki Developing](wiki/Developing.md) — never flash unknown disks
 
 ## Docs / wiki sync
 
+Publishing: `wiki-sync` Action on `main` when `wiki/**` changes (secret `WIKI_TOKEN`). Local fallback:
+
 ```bash
 ./scripts/sync-wiki.sh
+```
+
+Local quality gate:
+
+```bash
+./scripts/quality.sh
 ```
 
 ## Cursor

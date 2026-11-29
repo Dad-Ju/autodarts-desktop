@@ -200,7 +200,9 @@ def system_info() -> dict[str, Any]:
     if home:
         board_bin = Path(home) / ".local/bin/autodarts"
         if board_bin.is_file():
-            out = _cmd_out(["runuser", "-u", kiosk_user, "--", str(board_bin), "--version"], timeout=8)
+            out = _cmd_out(
+                ["runuser", "-u", kiosk_user, "--", str(board_bin), "--version"], timeout=8
+            )
             if out:
                 board = out.splitlines()[0][:120]
         api = _cmd_out(["curl", "-fsS", "--max-time", "2", "http://127.0.0.1:3180/api/version"])
@@ -263,7 +265,14 @@ def system_info() -> dict[str, Any]:
             repo_branch_active = head
         else:
             tracked = _cmd_out(
-                ["git", "-C", str(INSTALL_ROOT), "symbolic-ref", "--short", "refs/remotes/origin/HEAD"]
+                [
+                    "git",
+                    "-C",
+                    str(INSTALL_ROOT),
+                    "symbolic-ref",
+                    "--short",
+                    "refs/remotes/origin/HEAD",
+                ]
             )
             if tracked.startswith("origin/"):
                 repo_branch_active = tracked.split("/", 1)[1]
@@ -309,7 +318,9 @@ def display_set(mode: str) -> dict[str, Any]:
         return {"ok": False, "stderr": "KIOSK_USER missing"}
     display = os.environ.get("DISPLAY", ":0")
     auth = ""
-    for cand in sorted(Path("/tmp").glob("serverauth.*"), key=lambda p: p.stat().st_mtime, reverse=True):
+    for cand in sorted(
+        Path("/tmp").glob("serverauth.*"), key=lambda p: p.stat().st_mtime, reverse=True
+    ):
         auth = str(cand)
         break
     home = Path(f"/home/{user}")

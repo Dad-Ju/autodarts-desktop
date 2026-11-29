@@ -20,7 +20,8 @@
 | [ad-desktop-quirks](https://github.com/Dad-Ju/ad-desktop-quirks) | External GitHub template for new quirks |
 | `migrations/` | Ordered hooks for **major** updates only |
 | `iso/` | Netinst rebuild, preseed, firstboot, Linux + Windows builders |
-| `wiki/` | GitHub Wiki source (synced with `scripts/sync-wiki.sh`) |
+| `wiki/` | GitHub Wiki source (`wiki-sync` Action on `main`; local `scripts/sync-wiki.sh`) |
+| `.github/workflows/` | `quality` CI + `wiki-sync` |
 | `AGENTS.md` / `CONTRIBUTING.md` | Agent and human contributor rules |
 
 On the machine: `setup.sh` → `/usr/local/sbin/autodarts-runner`; `bin/*` → `/usr/local/bin`.

@@ -1,0 +1,61 @@
+name: quality
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: quality-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: quality
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install ShellCheck + shfmt
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq shellcheck
+          curl -sSLfo /usr/local/bin/shfmt \
+            "https://github.com/mvdan/sh/releases/download/v3.10.0/shfmt_v3.10.0_linux_amd64"
+          chmod +x /usr/local/bin/shfmt
+
+      - name: ShellCheck
+        run: |
+          mapfile -t files < <(find . -type f -name '*.sh' \
+            ! -path './.git/*' ! -path './iso/out/*' ! -path './iso/cache/*' \
+            ! -path './iso/work/*' ! -path './node_modules/*' | sort)
+          shellcheck -x -- "${files[@]}"
+
+      - name: shfmt check
+        run: |
+          mapfile -t files < <(find . -type f -name '*.sh' \
+            ! -path './.git/*' ! -path './iso/out/*' ! -path './iso/cache/*' \
+            ! -path './iso/work/*' ! -path './node_modules/*' | sort)
+          shfmt -i 2 -ci -bn -d -- "${files[@]}"
+
+      - uses: astral-sh/ruff-action@v3
+        with:
+          version: "0.8.6"
+          args: "check python iso/patch-boot.py"
+
+      - name: Ruff format check
+        run: |
+          curl -sSLfo /tmp/ruff.tar.gz \
+            https://github.com/astral-sh/ruff/releases/download/0.8.6/ruff-x86_64-unknown-linux-gnu.tar.gz
+          tar -xzf /tmp/ruff.tar.gz -C /tmp
+          /tmp/ruff-x86_64-unknown-linux-gnu/ruff format --check python iso/patch-boot.py
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Prettier check
+        run: |
+          npm ci
+          npm run format:check

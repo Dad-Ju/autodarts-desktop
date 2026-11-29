@@ -1,0 +1,8 @@
+wiki/
+CHANGELOG.md
+README.md
+**/iso/out/
+**/iso/cache/
+**/iso/work/
+node_modules/
+package-lock.json

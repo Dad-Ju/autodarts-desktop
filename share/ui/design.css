@@ -17,9 +17,12 @@
   --ad-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
 }
 
-* { box-sizing: border-box; }
+* {
+  box-sizing: border-box;
+}
 
-html, body {
+html,
+body {
   margin: 0;
   padding: 0;
   min-height: 100%;
@@ -33,8 +36,7 @@ html, body {
 body {
   background:
     radial-gradient(1200px 600px at 10% -10%, rgba(42, 168, 154, 0.12), transparent 55%),
-    radial-gradient(900px 500px at 100% 0%, rgba(61, 69, 77, 0.45), transparent 50%),
-    var(--ad-bg);
+    radial-gradient(900px 500px at 100% 0%, rgba(61, 69, 77, 0.45), transparent 50%), var(--ad-bg);
 }
 
 .ad-shell {
@@ -109,7 +111,9 @@ body {
   padding: 18px;
 }
 
-.ad-panel.active { display: block; }
+.ad-panel.active {
+  display: block;
+}
 
 .ad-panel h2 {
   margin: 0 0 6px;
@@ -177,7 +181,9 @@ body {
   cursor: pointer;
 }
 
-.ad-btn:hover { filter: brightness(1.08); }
+.ad-btn:hover {
+  filter: brightness(1.08);
+}
 
 .ad-btn-primary {
   background: var(--ad-accent);
@@ -186,7 +192,9 @@ body {
   font-weight: 600;
 }
 
-.ad-btn-primary:hover { background: var(--ad-accent-hover); }
+.ad-btn-primary:hover {
+  background: var(--ad-accent-hover);
+}
 
 .ad-btn-danger {
   background: transparent;
@@ -222,7 +230,10 @@ body {
   border-bottom: 1px solid var(--ad-border);
 }
 
-.ad-table th { color: var(--ad-muted); font-weight: 600; }
+.ad-table th {
+  color: var(--ad-muted);
+  font-weight: 600;
+}
 
 .ad-badge {
   display: inline-block;
@@ -232,17 +243,28 @@ body {
   border: 1px solid var(--ad-border);
 }
 
-.ad-badge-ok { border-color: var(--ad-ok); color: #9ad4b5; }
-.ad-badge-off { color: var(--ad-muted); }
+.ad-badge-ok {
+  border-color: var(--ad-ok);
+  color: #9ad4b5;
+}
+.ad-badge-off {
+  color: var(--ad-muted);
+}
 
 .ad-status {
   font-size: 0.85rem;
   color: var(--ad-muted);
 }
 
-.ad-status[data-tone="ok"] { color: #9ad4b5; }
-.ad-status[data-tone="warn"] { color: #e2c27a; }
-.ad-status[data-tone="err"] { color: #f0b4af; }
+.ad-status[data-tone="ok"] {
+  color: #9ad4b5;
+}
+.ad-status[data-tone="warn"] {
+  color: #e2c27a;
+}
+.ad-status[data-tone="err"] {
+  color: #f0b4af;
+}
 
 .ad-danger-box {
   border: 1px solid rgba(212, 83, 74, 0.45);
@@ -284,7 +306,6 @@ body {
   font-family: var(--ad-mono);
   font-size: 0.88rem;
 }
-
 
 .ad-table-wrap {
   overflow: auto;

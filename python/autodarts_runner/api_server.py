@@ -72,7 +72,7 @@ class Handler(BaseHTTPRequestHandler):
     token: str = ""
 
     def log_message(self, fmt: str, *args: Any) -> None:
-        sys.stderr.write("%s - %s\n" % (self.address_string(), fmt % args))
+        sys.stderr.write(f"{self.address_string()} - {fmt % args}\n")
 
     def _peer_ok(self) -> bool:
         host = self.client_address[0]
@@ -215,11 +215,7 @@ class Handler(BaseHTTPRequestHandler):
 
             self._json(HTTPStatus.NOT_FOUND, {"error": "not found"})
         except SecurityError as exc:
-            code = (
-                HTTPStatus.UNAUTHORIZED
-                if str(exc) == "unauthorized"
-                else HTTPStatus.FORBIDDEN
-            )
+            code = HTTPStatus.UNAUTHORIZED if str(exc) == "unauthorized" else HTTPStatus.FORBIDDEN
             self._json(code, {"error": str(exc)})
         except Exception as exc:  # noqa: BLE001
             self._json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": str(exc)})
@@ -243,11 +239,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
             self._json(HTTPStatus.NOT_FOUND, {"error": "not found"})
         except SecurityError as exc:
-            code = (
-                HTTPStatus.UNAUTHORIZED
-                if str(exc) == "unauthorized"
-                else HTTPStatus.FORBIDDEN
-            )
+            code = HTTPStatus.UNAUTHORIZED if str(exc) == "unauthorized" else HTTPStatus.FORBIDDEN
             self._json(code, {"error": str(exc)})
         except Exception as exc:  # noqa: BLE001
             self._json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
@@ -347,11 +339,7 @@ class Handler(BaseHTTPRequestHandler):
 
             self._json(HTTPStatus.NOT_FOUND, {"error": "not found"})
         except SecurityError as exc:
-            code = (
-                HTTPStatus.UNAUTHORIZED
-                if str(exc) == "unauthorized"
-                else HTTPStatus.FORBIDDEN
-            )
+            code = HTTPStatus.UNAUTHORIZED if str(exc) == "unauthorized" else HTTPStatus.FORBIDDEN
             self._json(code, {"error": str(exc)})
         except Exception as exc:  # noqa: BLE001
             self._json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})

@@ -1,0 +1,12 @@
+{
+  "name": "autodarts-desktop",
+  "private": true,
+  "description": "Dev-only formatters for Settings UI and JSON schemas. Not installed on the kiosk.",
+  "scripts": {
+    "format": "prettier --write \"share/ui/**/*.{js,css,html}\" \"share/**/*.json\" \"quirks/**/*.json\" \".github/**/*.{yml,yaml}\"",
+    "format:check": "prettier --check \"share/ui/**/*.{js,css,html}\" \"share/**/*.json\" \"quirks/**/*.json\" \".github/**/*.{yml,yaml}\""
+  },
+  "devDependencies": {
+    "prettier": "^3.4.2"
+  }
+}

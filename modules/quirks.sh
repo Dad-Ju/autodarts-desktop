@@ -102,7 +102,8 @@ quirk_install_icon_file() {
   local id="$1"
   local src="$2"
   local dest_dir="/usr/local/share/autodarts-runner/quirks-icons/${id}"
-  local dest="${dest_dir}/$(basename "$src")"
+  local dest
+  dest="${dest_dir}/$(basename "$src")"
   install -d "$dest_dir"
   install -m 0644 "$src" "$dest"
   quirk_track_path "$id" "$dest"
@@ -435,7 +436,7 @@ remove_quirk() {
   if [[ -f "${QUIRKS_LOCAL_CATALOG}/${id}.env" ]]; then
     rm -f "${QUIRKS_LOCAL_CATALOG}/${id}.env"
   fi
-  rm -rf "${QUIRKS_IMPORTED_DIR}/${id}" "${QUIRKS_PKG_DIR}/${id}"
+  rm -rf "${QUIRKS_IMPORTED_DIR:?}/${id}" "${QUIRKS_PKG_DIR:?}/${id}"
   rm -f "$(quirk_state_file "$id")"
   log "Quirk ${id} removed from this machine"
 }
@@ -510,7 +511,7 @@ import_quirk() {
   ver="${ver:-${VERSION:-0.0.0}}"
   name_en="${NAME_EN:-$id}"
   name_de="${NAME_DE:-$name_en}"
-  rm -rf "${QUIRKS_IMPORTED_DIR}/${id}"
+  rm -rf "${QUIRKS_IMPORTED_DIR:?}/${id}"
   mkdir -p "${QUIRKS_IMPORTED_DIR}"
   cp -a "$staging" "${QUIRKS_IMPORTED_DIR}/${id}"
   chmod 0755 "${QUIRKS_IMPORTED_DIR}/${id}/install.sh" "${QUIRKS_IMPORTED_DIR}/${id}/uninstall.sh" 2>/dev/null || true
@@ -582,7 +583,7 @@ set_imported_branch() {
   commit="$(git -C "$staging" rev-parse HEAD 2>/dev/null || true)"
   name_en="${NAME_EN:-$id}"
   name_de="${NAME_DE:-$name_en}"
-  rm -rf "${QUIRKS_IMPORTED_DIR}/${id}"
+  rm -rf "${QUIRKS_IMPORTED_DIR:?}/${id}"
   cp -a "$staging" "${QUIRKS_IMPORTED_DIR}/${id}"
   chmod 0755 "${QUIRKS_IMPORTED_DIR}/${id}/install.sh" "${QUIRKS_IMPORTED_DIR}/${id}/uninstall.sh" 2>/dev/null || true
   {
@@ -617,7 +618,8 @@ apply_enabled_quirks() {
   quirks_ensure_dirs
   shopt -s nullglob
   for f in "${QUIRKS_STATE_DIR}"/*.env; do
-    ID=""; ENABLED=""
+    ID=""
+    ENABLED=""
     # shellcheck disable=SC1090
     source "$f"
     id="${ID:-}"
@@ -633,7 +635,14 @@ update_enabled_quirks() {
   quirks_ensure_dirs
   shopt -s nullglob
   for f in "${QUIRKS_STATE_DIR}"/*.env; do
-    ID=""; VERSION=""; SOURCE=""; GIT_COMMIT=""; ENABLED=""; FOLLOW_LATEST=""
+    ID=""
+    VERSION=""
+    SOURCE=""
+    GIT_COMMIT=""
+    ENABLED=""
+    # Cleared before source; FOLLOW_LATEST may be set by the state file.
+    # shellcheck disable=SC2034
+    FOLLOW_LATEST=""
     # shellcheck disable=SC1090
     source "$f"
     id="${ID:-}"
@@ -659,13 +668,17 @@ update_enabled_quirks() {
     fi
 
     if [[ -f "$(quirk_catalog_file "$id")" ]]; then
-      ID=""; VERSION=""; SOURCE=""; GIT_COMMIT=""; SOURCE_URL=""
+      ID=""
+      VERSION=""
+      SOURCE=""
+      GIT_COMMIT=""
+      SOURCE_URL=""
       # shellcheck disable=SC1090
       source "$(quirk_catalog_file "$id")"
       want_commit="${GIT_COMMIT:-}"
       want_ver="${VERSION:-}"
-      if [[ -n "$want_commit" && "$want_commit" != "$state_commit" ]] || \
-         [[ -n "$want_ver" && "$want_ver" != "$state_version" ]]; then
+      if [[ -n "$want_commit" && "$want_commit" != "$state_commit" ]] \
+        || [[ -n "$want_ver" && "$want_ver" != "$state_version" ]]; then
         log "Updating remote quirk ${id} to catalog pin"
         enable_quirk "$id" || warn "Quirk update failed: ${id}"
       fi

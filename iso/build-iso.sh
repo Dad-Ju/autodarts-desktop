@@ -42,7 +42,10 @@ while [[ $# -gt 0 ]]; do
     --uvc) UVC=1 ;;
     --darts-hub) DARTS_HUB=1 ;;
     --repo-url)
-      [[ $# -ge 2 ]] || { echo "--repo-url needs a URL" >&2; exit 1; }
+      [[ $# -ge 2 ]] || {
+        echo "--repo-url needs a URL" >&2
+        exit 1
+      }
       REPO_URL="$2"
       shift
       ;;

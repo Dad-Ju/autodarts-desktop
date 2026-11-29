@@ -129,8 +129,8 @@ install_board() {
   attempt=1
   while [[ "$attempt" -le 6 ]]; do
     if curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 --retry-max-time 90 \
-        --connect-timeout 20 --max-time 180 \
-        -o "$installer" "$HEADLESS_INSTALLER_URL" \
+      --connect-timeout 20 --max-time 180 \
+      -o "$installer" "$HEADLESS_INSTALLER_URL" \
       && run_as "$KIOSK_USER" bash "$installer" "${args[@]}"; then
       break
     fi
@@ -163,8 +163,8 @@ install_board() {
   systemctl restart "user@${uid}.service" || true
   ensure_user_manager
   run_user_systemd systemctl --user daemon-reload || true
-  run_user_systemd systemctl --user enable autodarts.service autodarts-update.service || \
-    warn "Could not enable the user services yet. They enable on the next login."
+  run_user_systemd systemctl --user enable autodarts.service autodarts-update.service \
+    || warn "Could not enable the user services yet. They enable on the next login."
 
   if [[ -d "${home}/.config/autodarts" ]]; then
     run_user_systemd systemctl --user start autodarts.service || warn "Board service did not start."
