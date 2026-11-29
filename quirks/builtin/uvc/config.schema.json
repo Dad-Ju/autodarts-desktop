@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "autodarts://quirks/uvc",
+  "title": "UVC helper",
+  "title_de": "UVC-Helfer",
+  "description": "No tunable settings. Enable or disable the quirk from the Quirks tab. Secure Boot must be off for the helper to build.",
+  "description_de": "Keine Einstellungen. Quirk unter Quirks aktivieren oder deaktivieren. Secure Boot muss für den Build aus sein.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {}
+}

@@ -195,6 +195,27 @@ if [[ -f "$flags_file" ]]; then
     setup_args+=("$flag")
   done <"$flags_file"
 fi
+# First-setup quirk wizard on the console (ISO ships without quirk flags by default).
+wizard=/opt/autodarts-runner/bin/autodarts-first-setup-wizard
+if [[ -x "$wizard" ]]; then
+  if [[ "$de" -eq 1 ]]; then
+    phase="Quirk-Auswahl"
+  else
+    phase="Quirk selection"
+  fi
+  draw
+  wizard_flags="$(mktemp)"
+  if AUTODARTS_WIZARD_TTY="$tty" "$wizard" >"$wizard_flags"; then
+    while IFS= read -r flag || [[ -n "$flag" ]]; do
+      [[ -z "$flag" ]] && continue
+      setup_args+=("$flag")
+    done <"$wizard_flags"
+  fi
+  rm -f "$wizard_flags"
+  phase="$p_setup"
+  draw
+fi
+echo "setup args: ${setup_args[*]}"
 if ! run_logged /opt/autodarts-runner/setup.sh "${setup_args[@]}"; then
   echo "$e_setup"
   st_setup="!"

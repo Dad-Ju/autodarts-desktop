@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Wiki
+    url: https://github.com/Dad-Ju/autodarts-desktop/wiki
+    about: Install, ISO, Settings, quirks, and developer docs

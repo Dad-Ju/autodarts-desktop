@@ -1,0 +1,33 @@
+name: Bug
+description: Something broke on the kiosk, ISO, Settings, or a quirk
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you saw vs what you expected
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Kiosk VERSION
+      placeholder: "1.0.0"
+  - type: input
+    id: os
+    attributes:
+      label: OS / hardware
+      placeholder: "Debian 13, VM / ESPRIMO, …"
+  - type: textarea
+    id: quirks
+    attributes:
+      label: Quirks / flags
+      description: Enabled quirks or setup/ISO flags
+      placeholder: "uvc, darts-hub"
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Relevant bits from firstboot / Settings job / diagnostics (redact secrets)

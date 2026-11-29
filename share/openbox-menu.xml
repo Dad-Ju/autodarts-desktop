@@ -6,34 +6,9 @@
         <command>/usr/local/bin/autodarts-chrome</command>
       </action>
     </item>
-    <item label="Board">
+    <item label="Settings">
       <action name="Execute">
-        <command>/usr/local/bin/autodarts-chrome --url http://127.0.0.1:3180</command>
-      </action>
-    </item>
-    <item label="Darts-Hub">
-      <action name="Execute">
-        <command>/usr/local/bin/autodarts-darts-hub</command>
-      </action>
-    </item>
-    <item label="Terminal">
-      <action name="Execute">
-        <command>/usr/bin/xfce4-terminal</command>
-      </action>
-    </item>
-    <item label="AnyDesk">
-      <action name="Execute">
-        <command>/usr/bin/anydesk</command>
-      </action>
-    </item>
-    <item label="Update">
-      <action name="Execute">
-        <command>/usr/bin/xfce4-terminal --hold -e /usr/local/bin/autodarts-update</command>
-      </action>
-    </item>
-    <item label="Display">
-      <action name="Execute">
-        <command>/usr/local/bin/autodarts-display</command>
+        <command>/usr/local/bin/autodarts-settings</command>
       </action>
     </item>
     <item label="Chrome Restart">

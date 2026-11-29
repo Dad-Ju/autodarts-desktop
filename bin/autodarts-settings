@@ -1,0 +1,121 @@
+#!/bin/bash
+# Tools → Settings: shared web UI on the localhost API (token-gated).
+set -euo pipefail
+
+if [[ "$(id -u)" -ne 0 ]]; then
+  exec sudo -n -- "$0" "$@"
+fi
+
+ENV_FILE=/etc/autodarts-runner.env
+INSTALL_ROOT=/opt/autodarts-runner
+API_PORT=3190
+RUN_DIR=/run/autodarts-runner
+TOKEN_FILE="${RUN_DIR}/api.token"
+PID_FILE="${RUN_DIR}/api.pid"
+KIOSK_USER=""
+
+if [[ -f "$ENV_FILE" ]]; then
+  # shellcheck disable=SC1090
+  source "$ENV_FILE"
+fi
+
+if [[ -z "${KIOSK_USER:-}" ]]; then
+  echo "KIOSK_USER is not set in ${ENV_FILE}" >&2
+  exit 1
+fi
+
+export INSTALL_ROOT
+export PYTHONPATH="${INSTALL_ROOT}/python${PYTHONPATH:+:$PYTHONPATH}"
+mkdir -p "$RUN_DIR"
+chmod 0755 "$RUN_DIR"
+
+api_running() {
+  if [[ -f "$PID_FILE" ]]; then
+    local pid
+    pid="$(tr -d '[:space:]' <"$PID_FILE" || true)"
+    if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then
+      return 0
+    fi
+  fi
+  # Fallback: port probe on loopback only
+  python3 - <<PY 2>/dev/null
+import socket
+s=socket.socket()
+s.settimeout(0.3)
+try:
+  s.connect(("127.0.0.1", ${API_PORT}))
+except Exception:
+  raise SystemExit(1)
+else:
+  raise SystemExit(0)
+finally:
+  s.close()
+PY
+}
+
+start_api() {
+  if api_running; then
+    return 0
+  fi
+  # Ensure kiosk user can read the token for future CLI use.
+  group="$(id -gn "$KIOSK_USER")"
+  nohup python3 -m autodarts_runner.api_server --host 127.0.0.1 --port "$API_PORT" \
+    >/var/log/autodarts-api.log 2>&1 &
+  echo $! >"$PID_FILE"
+  # Wait for listen + token
+  local i
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    if [[ -f "$TOKEN_FILE" ]] && api_running; then
+      chgrp "$group" "$TOKEN_FILE" 2>/dev/null || true
+      chmod 0640 "$TOKEN_FILE" 2>/dev/null || true
+      return 0
+    fi
+    sleep 0.2
+  done
+  echo "Could not start autodarts-api (see /var/log/autodarts-api.log)" >&2
+  return 1
+}
+
+start_api
+
+TOKEN="$(tr -d '[:space:]' <"$TOKEN_FILE")"
+URL="http://127.0.0.1:${API_PORT}/ui/settings/index.html#token=${TOKEN}"
+
+# Prefer Chromium app window; fall back to xdg-open.
+chrome=""
+for c in /usr/bin/chromium /usr/bin/chromium-browser; do
+  if [[ -x "$c" ]]; then
+    chrome="$c"
+    break
+  fi
+done
+
+home="$(getent passwd "$KIOSK_USER" | cut -d: -f6)"
+uid="$(id -u "$KIOSK_USER")"
+auth="$(ls -1t /tmp/serverauth.* 2>/dev/null | head -n 1 || true)"
+[[ -n "$auth" ]] || auth="${home}/.Xauthority"
+
+run_ui() {
+  runuser -u "$KIOSK_USER" -- env \
+    DISPLAY="${DISPLAY:-:0}" \
+    XAUTHORITY="$auth" \
+    XDG_RUNTIME_DIR="/run/user/${uid}" \
+    DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/${uid}/bus" \
+    HOME="$home" \
+    "$@"
+}
+
+if [[ -n "$chrome" ]]; then
+  # Dedicated profile so Settings never touches the kiosk Chromium profile.
+  profile="${home}/.config/autodarts-settings-chromium"
+  install -d -o "$KIOSK_USER" -g "$(id -gn "$KIOSK_USER")" "$profile"
+  run_ui "$chrome" \
+    --user-data-dir="$profile" \
+    --no-first-run \
+    --disable-extensions \
+    --disable-sync \
+    --app="$URL" || true
+else
+  echo "chromium is required for Settings" >&2
+  exit 1
+fi

@@ -1,0 +1,13 @@
+#!/bin/bash
+# Localhost-only settings/config API (127.0.0.1). See python/autodarts_runner/api_server.py.
+set -euo pipefail
+
+INSTALL_ROOT="${INSTALL_ROOT:-/opt/autodarts-runner}"
+export INSTALL_ROOT
+export PYTHONPATH="${INSTALL_ROOT}/python${PYTHONPATH:+:$PYTHONPATH}"
+
+if [[ "$(id -u)" -ne 0 ]]; then
+  exec sudo -n -- "$0" "$@"
+fi
+
+exec python3 -m autodarts_runner.api_server "$@"

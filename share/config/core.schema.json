@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "autodarts://config/core",
+  "title": "Kiosk core",
+  "title_de": "Kiosk-Kern",
+  "description": "Main kiosk settings shared with /etc/autodarts-runner.env. UVC and Darts-Hub are quirks, not core toggles.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "PLAY_URL": {
+      "type": "string",
+      "title": "Play URL",
+      "title_de": "Play-URL",
+      "description": "Page Chromium opens after the board is connected",
+      "default": "https://play.autodarts.com"
+    },
+    "TRACK": {
+      "type": "string",
+      "enum": ["stable", "beta"],
+      "title": "Board channel",
+      "title_de": "Board-Kanal",
+      "description": "Autodarts board release stream",
+      "description_de": "Autodarts-Board-Release-Kanal",
+      "default": "stable"
+    },
+    "REPO_URL": {
+      "type": "string",
+      "title": "Kiosk repo URL",
+      "title_de": "Kiosk-Repo-URL",
+      "description": "Git remote for kiosk updates. Forks/private remotes need deploy-key auth on this machine.",
+      "description_de": "Git-Remote für Kiosk-Updates. Forks/private Remotes brauchen Deploy-Key-Auth auf diesem Gerät.",
+      "default": "https://github.com/Dad-Ju/autodarts-desktop.git"
+    },
+    "REPO_BRANCH": {
+      "type": "string",
+      "title": "Kiosk repo branch",
+      "title_de": "Kiosk-Repo-Branch",
+      "description": "Optional. Leave empty for the repo default (main/master). Set a branch name for developer test installs.",
+      "description_de": "Optional. Leer lassen für den Repo-Default (main/master). Branch-Name für Entwickler-Testinstallationen setzen.",
+      "default": ""
+    }
+  }
+}

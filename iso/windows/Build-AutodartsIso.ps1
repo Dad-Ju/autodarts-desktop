@@ -39,6 +39,9 @@ param(
   [switch]$DartsHub,
 
   [Parameter(ParameterSetName = 'Build')]
+  [string]$RepoUrl = 'https://github.com/Dad-Ju/autodarts-desktop.git',
+
+  [Parameter(ParameterSetName = 'Build')]
   [ValidateScript({ $_ -eq -1 -or ($_ -ge 0 -and $_ -le 64) })]
   [int]$FlashDrive = -1,
 
@@ -67,6 +70,7 @@ try {
   $bound = $PSBoundParameters
   $hasBuildSwitch = $bound.ContainsKey('Ax900') -or $bound.ContainsKey('Mt7601u') -or
     $bound.ContainsKey('Beta') -or $bound.ContainsKey('Uvc') -or $bound.ContainsKey('DartsHub') -or
+    $bound.ContainsKey('RepoUrl') -or
     $bound.ContainsKey('FlashDrive') -or $bound.ContainsKey('ListDrives') -or $bound.ContainsKey('SkipBuild') -or
     $bound.ContainsKey('IncludeFixedDisks') -or $bound.ContainsKey('AllowFixedDisks')
 
@@ -93,7 +97,7 @@ try {
 
   $isoPath = $null
   if (-not $SkipBuild) {
-    $isoPath = Build-AutodartsIso -Ax900:$Ax900 -Mt7601u:$Mt7601u -Beta:$Beta -Uvc:$Uvc -DartsHub:$DartsHub
+    $isoPath = Build-AutodartsIso -Ax900:$Ax900 -Mt7601u:$Mt7601u -Beta:$Beta -Uvc:$Uvc -DartsHub:$DartsHub -RepoUrl $RepoUrl
   }
   else {
     $file = Get-PinValue -Path $Script:PinPath -Key 'file'

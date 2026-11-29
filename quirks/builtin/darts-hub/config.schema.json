@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "autodarts://quirks/darts-hub",
+  "title": "Darts-Hub",
+  "title_de": "Darts-Hub",
+  "description": "Desktop launcher and autostart are managed by this quirk. Configure extensions inside Darts-Hub itself.",
+  "description_de": "Desktop-Starter und Autostart gehören zu diesem Quirk. Erweiterungen in Darts-Hub selbst einrichten.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {}
+}

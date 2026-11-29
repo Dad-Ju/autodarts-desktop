@@ -1,0 +1,147 @@
+#!/bin/bash
+# CLI for catalog quirks. Prefer Tools → Settings → Quirks for the GUI.
+set -u
+
+if [[ "$(id -u)" -ne 0 ]]; then
+  exec sudo -n -- "$0" "$@"
+fi
+
+INSTALL_ROOT=/opt/autodarts-runner
+ENV_FILE=/etc/autodarts-runner.env
+ROOT="$INSTALL_ROOT"
+
+if [[ ! -f "${INSTALL_ROOT}/modules/common.sh" ]]; then
+  echo "Kiosk is not installed at ${INSTALL_ROOT}."
+  exit 1
+fi
+
+# shellcheck source=/dev/null
+source "${INSTALL_ROOT}/modules/common.sh"
+# shellcheck source=/dev/null
+source "${INSTALL_ROOT}/modules/quirks.sh"
+
+if [[ -f "$ENV_FILE" ]]; then
+  # shellcheck disable=SC1090
+  source "$ENV_FILE"
+fi
+resolve_kiosk_user 2>/dev/null || true
+
+list_quirks() {
+  local id cat_ver ver en follow src name
+  echo "Advanced mode: $(get_advanced_mode)"
+  echo "Developer mode: $(get_quirk_dev_mode)"
+  echo
+  printf '%-14s %-28s %-10s %-10s %-8s %-8s %s\n' "ID" "name" "catalog" "installed" "enabled" "follow" "source"
+  for id in $(list_catalog_ids); do
+    VERSION=""; SOURCE=""; NAME_EN=""; NAME_DE=""
+    # shellcheck disable=SC1090
+    source "$(quirk_catalog_file "$id")"
+    cat_ver="${VERSION:-?}"
+    src="${SOURCE:-builtin}"
+    name="${NAME_EN:-$id}"
+    if [[ ${#name} -gt 28 ]]; then
+      name="${name:0:25}..."
+    fi
+    ver="—"; en=0; follow=0
+    if [[ -f "$(quirk_state_file "$id")" ]]; then
+      # shellcheck disable=SC1090
+      source "$(quirk_state_file "$id")"
+      ver="${VERSION:-—}"
+      en="${ENABLED:-0}"
+      follow="${FOLLOW_LATEST:-0}"
+      src="${SOURCE:-$src}"
+    fi
+    printf '%-14s %-28s %-10s %-10s %-8s %-8s %s\n' "$id" "$name" "$cat_ver" "$ver" "$en" "$follow" "$src"
+  done
+}
+
+list_quirks_json() {
+  local id cat_ver ver en follow src name name_de summary summary_de url branch first=1
+  printf '{'
+  printf '"advanced_mode":%s,' "$(get_advanced_mode)"
+  printf '"dev_mode":%s,' "$(get_quirk_dev_mode)"
+  printf '"items":['
+  for id in $(list_catalog_ids); do
+    VERSION=""; SOURCE=""; NAME_EN=""; NAME_DE=""; SUMMARY_EN=""; SUMMARY_DE=""
+    SOURCE_URL=""; GIT_BRANCH=""; GIT_COMMIT=""
+    # shellcheck disable=SC1090
+    source "$(quirk_catalog_file "$id")"
+    cat_ver="${VERSION:-?}"
+    src="${SOURCE:-builtin}"
+    name="${NAME_EN:-$id}"
+    name_de="${NAME_DE:-$name}"
+    summary="${SUMMARY_EN:-}"
+    summary_de="${SUMMARY_DE:-}"
+    url="${SOURCE_URL:-}"
+    branch="${GIT_BRANCH:-}"
+    ver=""; en=0; follow=0
+    if [[ -f "$(quirk_state_file "$id")" ]]; then
+      # shellcheck disable=SC1090
+      source "$(quirk_state_file "$id")"
+      ver="${VERSION:-}"
+      en="${ENABLED:-0}"
+      follow="${FOLLOW_LATEST:-0}"
+      src="${SOURCE:-$src}"
+    fi
+    [[ $first -eq 1 ]] || printf ','
+    first=0
+    python3 - "$id" "$name" "$name_de" "$summary" "$summary_de" "$cat_ver" "$ver" "$en" "$follow" "$src" "$url" "$branch" <<'PY'
+import json, sys
+keys = ("id", "name", "name_de", "summary", "summary_de", "catalog", "installed", "enabled", "follow", "source", "source_url", "git_branch")
+vals = list(sys.argv[1:])
+vals[7] = vals[7] in ("1", "true", "yes")
+vals[8] = vals[8] in ("1", "true", "yes")
+print(json.dumps(dict(zip(keys, vals)), ensure_ascii=False), end="")
+PY
+  done
+  printf ']}\n'
+}
+
+cmd="${1:-list}"
+case "$cmd" in
+  list)
+    if [[ "${2:-}" == "--json" ]]; then
+      list_quirks_json
+    else
+      list_quirks
+    fi
+    ;;
+  enable)
+    [[ $# -ge 2 ]] || { echo "Usage: autodarts-quirks enable <id>"; exit 1; }
+    enable_quirk "$2"
+    ;;
+  disable)
+    [[ $# -ge 2 ]] || { echo "Usage: autodarts-quirks disable <id>"; exit 1; }
+    disable_quirk "$2"
+    ;;
+  remove)
+    [[ $# -ge 2 ]] || { echo "Usage: autodarts-quirks remove <id>"; exit 1; }
+    remove_quirk "$2"
+    ;;
+  update) update_enabled_quirks ;;
+  advanced-on) set_advanced_mode 1; echo "Advanced mode on" ;;
+  advanced-off) set_advanced_mode 0; echo "Advanced mode off" ;;
+  dev-on) set_quirk_dev_mode 1; echo "Developer mode on" ;;
+  dev-off) set_quirk_dev_mode 0; echo "Developer mode off" ;;
+  follow)
+    [[ $# -ge 3 ]] || { echo "Usage: autodarts-quirks follow <id> <0|1>"; exit 1; }
+    set_quirk_follow_latest "$2" "$3"
+    ;;
+  import)
+    [[ $# -ge 3 ]] || { echo "Usage: autodarts-quirks import <zip|git> <path-or-url> [branch]"; exit 1; }
+    import_quirk "$2" "$3" "${4:-}"
+    ;;
+  set-branch)
+    [[ $# -ge 3 ]] || { echo "Usage: autodarts-quirks set-branch <id> <branch>"; exit 1; }
+    set_imported_branch "$2" "$3"
+    ;;
+  -h|--help)
+    cat <<'EOF'
+Usage: autodarts-quirks [list [--json]|enable <id>|disable <id>|remove <id>|update|advanced-on|advanced-off|dev-on|dev-off|follow <id> <0|1>|import <zip|git> <src> [branch]|set-branch <id> <branch>]
+EOF
+    ;;
+  *)
+    echo "Unknown command: ${cmd}"
+    exit 1
+    ;;
+esac

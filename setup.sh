@@ -14,13 +14,15 @@ ROOT="$(cd -P "$(dirname "$SOURCE")" && pwd)"
 ENV_FILE=/etc/autodarts-runner.env
 INSTALL_ROOT=/opt/autodarts-runner
 PLAY_URL="https://play.autodarts.com"
-REPO_URL=""
+REPO_URL="https://github.com/Dad-Ju/autodarts-desktop.git"
 TRACK="stable"
 KIOSK_USER=""
 UVC=0
 DARTS_HUB=0
 AX900=0
 MT7601U=0
+SETUP_QUIRKS=()
+RUN_WIZARD=0
 COMMAND="setup"
 ORIGINAL_ARGS=("$@")
 
@@ -28,6 +30,8 @@ ORIGINAL_ARGS=("$@")
 source "${ROOT}/modules/common.sh"
 # shellcheck source=modules/update.sh
 source "${ROOT}/modules/update.sh"
+# shellcheck source=modules/quirks.sh
+source "${ROOT}/modules/quirks.sh"
 # shellcheck source=modules/board.sh
 source "${ROOT}/modules/board.sh"
 # shellcheck source=modules/kiosk.sh
@@ -52,20 +56,24 @@ usage() {
 Usage: sudo ./setup.sh [setup|boot] [options]
 
   setup                  Install the board, kiosk, desktop, and boot service (default)
-  boot                   Pull this repo when REPO_URL is set, then update the board
+  boot                   Fetch this repo when REPO_URL is set, apply updates, then update the board
 
 Options for setup:
   --user NAME            Account that owns the board and the kiosk session
-  --repo-url URL         Git clone URL used by boot to git pull
+  --repo-url URL         Git URL for kiosk updates (default: Dad-Ju/autodarts-desktop)
   --play-url URL         Page Chromium opens (default https://play.autodarts.com)
   --beta                 Install the Autodarts beta track
-  --uvc                  Camera bandwidth helper. Builds a kernel module. Skipped when Secure Boot is on
-  --darts-hub            Darts-Hub, the Autodarts extension manager, plus a desktop icon
-  --ax900                AX900 (AIC8800D80) driver. Skipped when Secure Boot is on
-  --mt7601u              MT7601U firmware from firmware-misc-nonfree
+  --uvc                  Enable builtin UVC camera-bandwidth quirk (Secure Boot must be off)
+  --darts-hub            Enable builtin Darts-Hub quirk (extension manager + desktop icon)
+  --ax900                Enable builtin AX900 Wi-Fi quirk (Secure Boot must be off)
+  --mt7601u              Enable builtin MT7601U Wi-Fi firmware quirk
+  --quirk ID             Enable catalog quirk ID (repeatable)
+  --wizard               Interactive quirk picker before install (TTY)
   -h, --help             Show this help
 
 Settings are stored in /etc/autodarts-runner.env.
+Hardware quirks are tracked under /var/lib/autodarts-runner/quirks-state/.
+ISO first boot runs the quirk wizard when the image has no quirk flags.
 EOF
 }
 
@@ -118,6 +126,23 @@ parse_args() {
         MT7601U=1
         shift
         ;;
+      --quirk)
+        [[ $# -ge 2 ]] || die "--quirk needs an id"
+        case "$2" in
+          ax900) AX900=1 ;;
+          mt7601u) MT7601U=1 ;;
+          uvc) UVC=1 ;;
+          darts-hub) DARTS_HUB=1 ;;
+          *)
+            SETUP_QUIRKS+=("$2")
+            ;;
+        esac
+        shift 2
+        ;;
+      --wizard)
+        RUN_WIZARD=1
+        shift
+        ;;
       -h | --help)
         usage
         exit 0
@@ -129,19 +154,60 @@ parse_args() {
   done
 }
 
+apply_wizard_selection() {
+  local wizard flags_tmp flag next
+  wizard="${ROOT}/bin/autodarts-first-setup-wizard"
+  [[ -x "$wizard" ]] || wizard="${INSTALL_ROOT}/bin/autodarts-first-setup-wizard"
+  [[ -x "$wizard" ]] || {
+    warn "First-setup wizard missing; continuing without quirk selection"
+    return 0
+  }
+  flags_tmp="$(mktemp)"
+  if ! "$wizard" >"$flags_tmp"; then
+    rm -f "$flags_tmp"
+    warn "Quirk wizard exited with errors; continuing without extra quirks"
+    return 0
+  fi
+  while IFS= read -r flag || [[ -n "$flag" ]]; do
+    [[ -z "$flag" ]] && continue
+    if [[ "$flag" == "--quirk" ]]; then
+      IFS= read -r next || next=""
+      [[ -n "$next" ]] || continue
+      case "$next" in
+        ax900) AX900=1 ;;
+        mt7601u) MT7601U=1 ;;
+        uvc) UVC=1 ;;
+        darts-hub) DARTS_HUB=1 ;;
+        *) SETUP_QUIRKS+=("$next") ;;
+      esac
+    fi
+  done <"$flags_tmp"
+  rm -f "$flags_tmp"
+}
+
 setup_main() {
   require_debian
   resolve_kiosk_user
+  [[ -n "${REPO_URL:-}" ]] || REPO_URL="$DEFAULT_REPO_URL"
   write_env
   sync_tree
   if [[ "$ROOT" != "$INSTALL_ROOT" ]]; then
     exec "${INSTALL_ROOT}/setup.sh" "${ORIGINAL_ARGS[@]}"
   fi
+  if [[ "$RUN_WIZARD" == 1 ]]; then
+    log "Running first-setup quirk wizard"
+    apply_wizard_selection
+  fi
   log "Installing packages"
   install_packages
-  if [[ "$AX900" == 1 || "$MT7601U" == 1 ]]; then
-    log "Installing USB Wi-Fi support"
-    install_usb_wifi
+  if [[ "$AX900" == 1 || "$MT7601U" == 1 || "$UVC" == 1 || "$DARTS_HUB" == 1 || ${#SETUP_QUIRKS[@]} -gt 0 ]]; then
+    log "Installing selected quirks"
+    enable_setup_quirks
+    local qid
+    for qid in "${SETUP_QUIRKS[@]:-}"; do
+      [[ -n "$qid" ]] || continue
+      enable_quirk "$qid" || warn "Quirk ${qid} failed"
+    done
   fi
   log "Installing the Autodarts board for ${KIOSK_USER}"
   install_board
@@ -163,11 +229,6 @@ setup_main() {
   install_maintenance
   log "Installing the firewall"
   install_hardening
-  if [[ "$UVC" == 1 ]]; then
-    log "Installing the camera bandwidth helper"
-    install_uvc_helper
-  fi
-  install_optional_plugins
   print_next_steps
 }
 
@@ -191,8 +252,9 @@ Then start the background service again:
 
 On the desktop, Alt+F4 or Ctrl+Alt+W closes Chrome.
 Ctrl+Alt+F2 is a text login if the screen needs a shell.
-Play, Board, Tools, Chrome Restart, Restart, and Shutdown are on the desktop.
-The Tools folder has Terminal, AnyDesk, Update, and Display.
+Play, Board, Tools, Restart, and Shutdown are on the desktop.
+The Tools folder has Terminal, AnyDesk, Settings, Chrome Restart, and Diagnostics.
+Display rotation is inside Settings. The right-click menu stays short: Play, Settings, Chrome Restart, Restart, Shutdown.
 Wi-Fi, volume, and Bluetooth are on the bottom bar.
 EOF
 }

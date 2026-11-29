@@ -16,9 +16,9 @@ $buildScript = Join-Path $PSScriptRoot 'Build-AutodartsIso.ps1'
 
 $form = New-Object System.Windows.Forms.Form
 $form.Text = 'Autodarts ISO builder'
-$form.Size = New-Object System.Drawing.Size(640, 520)
+$form.Size = New-Object System.Drawing.Size(640, 560)
 $form.StartPosition = 'CenterScreen'
-$form.MinimumSize = New-Object System.Drawing.Size(560, 440)
+$form.MinimumSize = New-Object System.Drawing.Size(560, 480)
 $form.Font = New-Object System.Drawing.Font('Segoe UI', 9)
 
 $chkAx = New-Object System.Windows.Forms.CheckBox
@@ -46,44 +46,54 @@ $chkBeta.Text = 'Autodarts beta track (--beta)'
 $chkBeta.AutoSize = $true
 $chkBeta.Location = New-Object System.Drawing.Point(16, 120)
 
+$lblRepo = New-Object System.Windows.Forms.Label
+$lblRepo.Text = 'Kiosk repo URL (--repo-url):'
+$lblRepo.AutoSize = $true
+$lblRepo.Location = New-Object System.Drawing.Point(16, 148)
+
+$txtRepo = New-Object System.Windows.Forms.TextBox
+$txtRepo.Text = 'https://github.com/Dad-Ju/autodarts-desktop.git'
+$txtRepo.Location = New-Object System.Drawing.Point(16, 168)
+$txtRepo.Width = 582
+
 $lblDrive = New-Object System.Windows.Forms.Label
 $lblDrive.Text = 'USB disk (optional flash):'
 $lblDrive.AutoSize = $true
-$lblDrive.Location = New-Object System.Drawing.Point(16, 156)
+$lblDrive.Location = New-Object System.Drawing.Point(16, 200)
 
 $chkShowFixed = New-Object System.Windows.Forms.CheckBox
 $chkShowFixed.Text = 'Show non-removable disks (advanced)'
 $chkShowFixed.AutoSize = $true
-$chkShowFixed.Location = New-Object System.Drawing.Point(16, 176)
+$chkShowFixed.Location = New-Object System.Drawing.Point(16, 220)
 
 $cmbDrive = New-Object System.Windows.Forms.ComboBox
 $cmbDrive.DropDownStyle = 'DropDownList'
-$cmbDrive.Location = New-Object System.Drawing.Point(16, 200)
+$cmbDrive.Location = New-Object System.Drawing.Point(16, 244)
 $cmbDrive.Width = 480
 
 $btnRefresh = New-Object System.Windows.Forms.Button
 $btnRefresh.Text = 'Refresh'
-$btnRefresh.Location = New-Object System.Drawing.Point(508, 198)
+$btnRefresh.Location = New-Object System.Drawing.Point(508, 242)
 $btnRefresh.Width = 90
 
 $btnBuild = New-Object System.Windows.Forms.Button
 $btnBuild.Text = 'Build ISO'
-$btnBuild.Location = New-Object System.Drawing.Point(16, 230)
+$btnBuild.Location = New-Object System.Drawing.Point(16, 278)
 $btnBuild.Width = 120
 
 $btnFlash = New-Object System.Windows.Forms.Button
 $btnFlash.Text = 'Flash USB'
-$btnFlash.Location = New-Object System.Drawing.Point(148, 230)
+$btnFlash.Location = New-Object System.Drawing.Point(148, 278)
 $btnFlash.Width = 120
 
 $btnOpen = New-Object System.Windows.Forms.Button
 $btnOpen.Text = 'Open output'
-$btnOpen.Location = New-Object System.Drawing.Point(280, 230)
+$btnOpen.Location = New-Object System.Drawing.Point(280, 278)
 $btnOpen.Width = 120
 
 $btnBoth = New-Object System.Windows.Forms.Button
 $btnBoth.Text = 'Build and flash'
-$btnBoth.Location = New-Object System.Drawing.Point(412, 230)
+$btnBoth.Location = New-Object System.Drawing.Point(412, 278)
 $btnBoth.Width = 120
 
 $log = New-Object System.Windows.Forms.TextBox
@@ -91,13 +101,14 @@ $log.Multiline = $true
 $log.ScrollBars = 'Vertical'
 $log.ReadOnly = $true
 $log.Font = New-Object System.Drawing.Font('Consolas', 9)
-$log.Location = New-Object System.Drawing.Point(16, 270)
+$log.Location = New-Object System.Drawing.Point(16, 318)
 $log.Anchor = 'Top,Bottom,Left,Right'
 $log.Width = 582
-$log.Height = 190
+$log.Height = 180
 
 $form.Controls.AddRange(@(
     $chkAx, $chkMt, $chkUvc, $chkHub, $chkBeta,
+    $lblRepo, $txtRepo,
     $lblDrive, $chkShowFixed, $cmbDrive, $btnRefresh,
     $btnBuild, $btnFlash, $btnOpen, $btnBoth, $log
   ))
@@ -236,12 +247,15 @@ function Invoke-BuildAction {
   Set-Busy $true
   try {
     Add-LogLine 'starting build…'
+    $repo = $txtRepo.Text.Trim()
+    if (-not $repo) { $repo = 'https://github.com/Dad-Ju/autodarts-desktop.git' }
     $out = Build-AutodartsIso `
       -Ax900:$chkAx.Checked `
       -Mt7601u:$chkMt.Checked `
       -Beta:$chkBeta.Checked `
       -Uvc:$chkUvc.Checked `
-      -DartsHub:$chkHub.Checked
+      -DartsHub:$chkHub.Checked `
+      -RepoUrl $repo
     Add-LogLine "done: $out"
     return $out
   }

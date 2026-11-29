@@ -1,0 +1,29 @@
+name: Feature
+description: Idea for the kiosk, Settings, ISO, or a new quirk
+title: "[feature] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What should someone be able to do
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Likely shape
+      options:
+        - Quirk (hardware / community extra)
+        - Core / Settings
+        - ISO / first boot
+        - Docs only
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: accept
+    attributes:
+      label: Acceptance sketch
+      description: How we would know it works

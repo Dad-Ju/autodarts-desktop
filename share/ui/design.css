@@ -1,0 +1,338 @@
+/* Shared Autodarts Tools UI — use this sheet for Settings and future tool windows. */
+:root {
+  --ad-bg: #1a1d21;
+  --ad-surface: #24292e;
+  --ad-surface-2: #2c3238;
+  --ad-border: #3d454d;
+  --ad-text: #e8eaed;
+  --ad-muted: #9aa3ad;
+  --ad-accent: #2aa89a;
+  --ad-accent-hover: #239184;
+  --ad-danger: #d4534a;
+  --ad-warn: #c9922a;
+  --ad-ok: #3f9d6a;
+  --ad-radius: 10px;
+  --ad-font: "DejaVu Sans", "Noto Sans", sans-serif;
+  --ad-mono: "DejaVu Sans Mono", "Noto Sans Mono", monospace;
+  --ad-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background: var(--ad-bg);
+  color: var(--ad-text);
+  font-family: var(--ad-font);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+body {
+  background:
+    radial-gradient(1200px 600px at 10% -10%, rgba(42, 168, 154, 0.12), transparent 55%),
+    radial-gradient(900px 500px at 100% 0%, rgba(61, 69, 77, 0.45), transparent 50%),
+    var(--ad-bg);
+}
+
+.ad-shell {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 20px 20px 40px;
+}
+
+.ad-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.ad-header-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.ad-muted {
+  color: var(--ad-muted);
+  font-size: 0.85em;
+}
+
+.ad-brand {
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.ad-sub {
+  color: var(--ad-muted);
+  font-size: 0.92rem;
+}
+
+.ad-tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.ad-tab {
+  appearance: none;
+  border: 1px solid var(--ad-border);
+  background: var(--ad-surface);
+  color: var(--ad-text);
+  border-radius: 999px;
+  padding: 8px 14px;
+  cursor: pointer;
+  font: inherit;
+}
+
+.ad-tab[aria-selected="true"] {
+  background: var(--ad-accent);
+  border-color: var(--ad-accent);
+  color: #062e2a;
+  font-weight: 600;
+}
+
+.ad-panel {
+  display: none;
+  background: var(--ad-surface);
+  border: 1px solid var(--ad-border);
+  border-radius: var(--ad-radius);
+  box-shadow: var(--ad-shadow);
+  padding: 18px;
+}
+
+.ad-panel.active { display: block; }
+
+.ad-panel h2 {
+  margin: 0 0 6px;
+  font-size: 1.15rem;
+}
+
+.ad-panel p.lead {
+  margin: 0 0 16px;
+  color: var(--ad-muted);
+}
+
+.ad-grid {
+  display: grid;
+  gap: 12px;
+}
+
+.ad-field label {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--ad-muted);
+  margin-bottom: 4px;
+}
+
+.ad-field input[type="text"],
+.ad-field input[type="url"],
+.ad-field select,
+.ad-field textarea {
+  width: 100%;
+  background: var(--ad-surface-2);
+  color: var(--ad-text);
+  border: 1px solid var(--ad-border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font: inherit;
+}
+
+.ad-field .hint {
+  margin-top: 4px;
+  font-size: 0.8rem;
+  color: var(--ad-muted);
+}
+
+.ad-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+}
+
+.ad-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.ad-btn {
+  appearance: none;
+  border: 1px solid var(--ad-border);
+  background: var(--ad-surface-2);
+  color: var(--ad-text);
+  border-radius: 8px;
+  padding: 10px 14px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.ad-btn:hover { filter: brightness(1.08); }
+
+.ad-btn-primary {
+  background: var(--ad-accent);
+  border-color: var(--ad-accent);
+  color: #062e2a;
+  font-weight: 600;
+}
+
+.ad-btn-primary:hover { background: var(--ad-accent-hover); }
+
+.ad-btn-danger {
+  background: transparent;
+  border-color: var(--ad-danger);
+  color: #f0b4af;
+}
+
+.ad-log {
+  margin-top: 14px;
+  background: #121417;
+  border: 1px solid var(--ad-border);
+  border-radius: 8px;
+  padding: 12px;
+  min-height: 96px;
+  max-height: 280px;
+  overflow: auto;
+  white-space: pre-wrap;
+  font-family: var(--ad-mono);
+  font-size: 0.82rem;
+  color: #cfd6dd;
+}
+
+.ad-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+.ad-table th,
+.ad-table td {
+  text-align: left;
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--ad-border);
+}
+
+.ad-table th { color: var(--ad-muted); font-weight: 600; }
+
+.ad-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  border: 1px solid var(--ad-border);
+}
+
+.ad-badge-ok { border-color: var(--ad-ok); color: #9ad4b5; }
+.ad-badge-off { color: var(--ad-muted); }
+
+.ad-status {
+  font-size: 0.85rem;
+  color: var(--ad-muted);
+}
+
+.ad-status[data-tone="ok"] { color: #9ad4b5; }
+.ad-status[data-tone="warn"] { color: #e2c27a; }
+.ad-status[data-tone="err"] { color: #f0b4af; }
+
+.ad-danger-box {
+  border: 1px solid rgba(212, 83, 74, 0.45);
+  background: rgba(212, 83, 74, 0.08);
+  border-radius: 8px;
+  padding: 12px;
+  margin: 12px 0;
+  color: #f0c2bd;
+  font-size: 0.9rem;
+}
+
+.ad-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  align-items: end;
+  margin-bottom: 8px;
+}
+
+.ad-field-grow {
+  flex: 1 1 220px;
+  min-width: 180px;
+}
+
+.ad-actions-inline {
+  margin-top: 0;
+  align-items: center;
+}
+
+.ad-kv th {
+  width: 38%;
+  color: var(--ad-muted);
+  font-weight: 600;
+  vertical-align: top;
+}
+
+.ad-kv td {
+  word-break: break-word;
+  font-family: var(--ad-mono);
+  font-size: 0.88rem;
+}
+
+
+.ad-table-wrap {
+  overflow: auto;
+  margin-top: 12px;
+}
+
+.ad-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.ad-btn-sm {
+  padding: 6px 10px;
+  font-size: 0.85rem;
+}
+
+.ad-btn:disabled,
+.ad-btn[disabled] {
+  opacity: 0.45;
+  cursor: not-allowed;
+  filter: none;
+}
+
+body.ad-busy {
+  cursor: progress;
+}
+
+body.ad-busy .ad-btn:not(:disabled) {
+  opacity: 0.7;
+}
+
+.ad-dev-tools {
+  margin: 8px 0 4px;
+  display: grid;
+  gap: 10px;
+}
+
+.ad-import-box {
+  border: 1px solid var(--ad-border);
+  background: var(--ad-surface-2);
+  border-radius: 8px;
+  padding: 12px;
+  display: grid;
+  gap: 10px;
+}
+
+.ad-import-box[hidden] {
+  display: none !important;
+}

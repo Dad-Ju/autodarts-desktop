@@ -14,20 +14,22 @@ MT7601U=0
 BETA=0
 UVC=0
 DARTS_HUB=0
+REPO_URL="https://github.com/Dad-Ju/autodarts-desktop.git"
 
 usage() {
   cat <<'EOF'
 Usage: ./iso/build-iso.sh [options]
 
 Rebuild a Debian netinst ISO with this tree embedded.
-Options are written into the image. First boot passes them to setup.sh.
-Leaving an option out means that installer does not run.
+By default no quirk flags are baked in; first boot runs the quirk wizard.
+Optional flags below are still written into the image when you want a preseeded install.
 
-  --ax900        AX900 (AIC8800D80) driver
-  --mt7601u      MT7601U firmware
+  --ax900        AX900 (AIC8800D80) driver quirk
+  --mt7601u      MT7601U firmware quirk
   --beta         Autodarts beta track
   --uvc          Camera bandwidth helper
   --darts-hub    Darts-Hub
+  --repo-url URL Kiosk git remote (default Dad-Ju/autodarts-desktop)
   -h, --help     Show this help
 EOF
 }
@@ -39,6 +41,11 @@ while [[ $# -gt 0 ]]; do
     --beta) BETA=1 ;;
     --uvc) UVC=1 ;;
     --darts-hub) DARTS_HUB=1 ;;
+    --repo-url)
+      [[ $# -ge 2 ]] || { echo "--repo-url needs a URL" >&2; exit 1; }
+      REPO_URL="$2"
+      shift
+      ;;
     -h | --help)
       usage
       exit 0
@@ -117,16 +124,14 @@ tar -C "$repo" \
 install -m 0644 "${here}/preseed.cfg" "${tree}/preseed.cfg"
 flags="${tree}/autodarts-runner/iso/kiosk.flags"
 : >"$flags"
+echo "--repo-url" >>"$flags"
+echo "$REPO_URL" >>"$flags"
 [[ "$AX900" == 1 ]] && echo "--ax900" >>"$flags"
 [[ "$MT7601U" == 1 ]] && echo "--mt7601u" >>"$flags"
 [[ "$BETA" == 1 ]] && echo "--beta" >>"$flags"
 [[ "$UVC" == 1 ]] && echo "--uvc" >>"$flags"
 [[ "$DARTS_HUB" == 1 ]] && echo "--darts-hub" >>"$flags"
-if [[ -s "$flags" ]]; then
-  echo "first boot will run setup.sh with: $(tr '\n' ' ' <"$flags")"
-else
-  echo "first boot will run setup.sh with no optional installers"
-fi
+echo "first boot will run setup.sh with: $(tr '\n' ' ' <"$flags")"
 chmod 0755 "${tree}/autodarts-runner/iso/"*.sh "${tree}/autodarts-runner/setup.sh" "${tree}/autodarts-runner/bin/"*
 
 python3 "${here}/patch-boot.py" "$tree"

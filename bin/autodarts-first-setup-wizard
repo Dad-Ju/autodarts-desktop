@@ -1,0 +1,142 @@
+#!/bin/bash
+# First-setup quirk picker for console (ISO first boot / interactive setup).
+# Prints setup.sh flags to stdout (one token per line), e.g.
+#   --quirk
+#   uvc
+# Prompts on the controlling TTY.
+set -euo pipefail
+
+ROOT="${ROOT:-${INSTALL_ROOT:-/opt/autodarts-runner}}"
+CATALOG="${ROOT}/quirks/catalog"
+TTY="${AUTODARTS_WIZARD_TTY:-}"
+if [[ -z "$TTY" ]]; then
+  if [[ -r /dev/tty ]]; then
+    TTY=/dev/tty
+  elif [[ -r /dev/tty1 ]]; then
+    TTY=/dev/tty1
+  else
+    TTY=/dev/console
+  fi
+fi
+
+de=0
+lang="${LANG:-}"
+if [[ -f /etc/default/locale ]]; then
+  lang="$(sed -n 's/^LANG=//p' /etc/default/locale | tail -n 1 | tr -d '"' || true)"
+fi
+case "$lang" in
+  de_*|de.*) de=1 ;;
+esac
+
+if [[ "$de" -eq 1 ]]; then
+  title="Autodarts Ersteinrichtung — Quirks"
+  lead="Optionale Pakete für diese Installation wählen."
+  help="Nummer eingeben zum Umschalten. all / none / done"
+  none_hint="(nichts gewählt = nur Basis-Kiosk)"
+  prompt="Auswahl"
+  done_msg="Auswahl übernommen."
+else
+  title="Autodarts first setup — Quirks"
+  lead="Choose optional packages for this install."
+  help="Type a number to toggle. all / none / done"
+  none_hint="(nothing selected = base kiosk only)"
+  prompt="Choice"
+  done_msg="Selection saved."
+fi
+
+declare -a IDS=()
+declare -a LABELS=()
+declare -a ON=()
+
+shopt -s nullglob
+for f in "${CATALOG}"/*.env; do
+  [[ -f "$f" ]] || continue
+  ID=""; NAME_EN=""; NAME_DE=""
+  # shellcheck disable=SC1090
+  source "$f"
+  id="${ID:-$(basename "$f" .env)}"
+  [[ -n "$id" ]] || continue
+  if [[ "$de" -eq 1 ]]; then
+    label="${NAME_DE:-${NAME_EN:-$id}}"
+  else
+    label="${NAME_EN:-$id}"
+  fi
+  IDS+=("$id")
+  LABELS+=("$label")
+  ON+=(0)
+done
+shopt -u nullglob
+
+# Non-interactive / no TTY: select nothing.
+if [[ ${#IDS[@]} -eq 0 || ! -c "$TTY" ]]; then
+  exit 0
+fi
+
+draw() {
+  {
+    printf '\033[2J\033[H'
+    printf '\n  \033[1;36m%s\033[0m\n\n' "$title"
+    printf '  %s\n' "$lead"
+    printf '  %s\n' "$help"
+    printf '  %s\n\n' "$none_hint"
+    local i mark
+    for i in "${!IDS[@]}"; do
+      if [[ "${ON[$i]}" -eq 1 ]]; then mark="x"; else mark=" "; fi
+      printf '  [%s]  %2d) %-14s  %s\n' "$mark" "$((i + 1))" "${IDS[$i]}" "${LABELS[$i]}"
+    done
+    printf '\n'
+  } >"$TTY"
+}
+
+set_all() {
+  local i v="$1"
+  for i in "${!ON[@]}"; do
+    ON[$i]="$v"
+  done
+}
+
+toggle() {
+  local i="$1"
+  if [[ "${ON[$i]}" -eq 1 ]]; then ON[$i]=0; else ON[$i]=1; fi
+}
+
+draw
+while true; do
+  printf '  %s> ' "$prompt" >"$TTY"
+  # shellcheck disable=SC2162
+  if ! IFS= read -r answer <"$TTY"; then
+    break
+  fi
+  answer="$(printf '%s' "$answer" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')"
+  case "$answer" in
+    ""|done|ok|go|weiter|fertig)
+      break
+      ;;
+    all|a)
+      set_all 1
+      draw
+      ;;
+    none|n|0)
+      set_all 0
+      draw
+      ;;
+    *)
+      if [[ "$answer" =~ ^[0-9]+$ ]]; then
+        idx=$((answer - 1))
+        if [[ "$idx" -ge 0 && "$idx" -lt ${#IDS[@]} ]]; then
+          toggle "$idx"
+        fi
+      fi
+      draw
+      ;;
+  esac
+done
+
+printf '  %s\n' "$done_msg" >"$TTY"
+
+for i in "${!IDS[@]}"; do
+  if [[ "${ON[$i]}" -eq 1 ]]; then
+    printf -- '--quirk\n%s\n' "${IDS[$i]}"
+  fi
+done
+exit 0

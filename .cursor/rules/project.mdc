@@ -1,0 +1,15 @@
+---
+description: Autodarts desktop kiosk — quirks-first project habits
+alwaysApply: true
+---
+
+# autodarts-desktop
+
+Follow root [AGENTS.md](../../AGENTS.md).
+
+- Zero-touch lean Autodarts kiosk; keep core small
+- Hardware/community extras → **quirks** (`quirks/`), not new core toggles
+- Default ISO embeds no quirks; wizard / Settings / `--quirk` select them
+- Docs: wiki for detail, README for why/quickstart/version; update CHANGELOG under `VERSION / codename`
+- Test via wiki Developing; never flash unknown disks
+- No unrelated refactors or secrets in-tree

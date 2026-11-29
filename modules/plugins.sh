@@ -52,52 +52,18 @@ install_optional_plugins() {
   fi
 }
 
+# Place the shared icon only. Desktop/autostart launchers are quirk-owned
+# (see quirks/builtin/darts-hub/install.sh) so disable/remove stays clean.
 install_darts_hub_icon() {
   local home="$1"
-  local icons="applications-games"
   local shared=/usr/local/share/autodarts-runner/icons/darts-hub.png
-  local menu="${home}/.config/openbox/menu.xml"
-  rm -f "${home}/Desktop/07-darts-hub.desktop"
+  rm -f "${home}/Desktop/07-darts-hub.desktop" \
+    "${home}/Desktop/03-darts-hub.desktop" \
+    "${home}/.config/autostart/darts-hub.desktop"
   install -d "$(dirname "$shared")"
   if [[ -f "${home}/darts-hub/Assets/darts.png" ]]; then
     install -m 0644 "${home}/darts-hub/Assets/darts.png" "$shared"
   elif [[ -f "${ROOT}/share/icons/darts-hub.png" ]]; then
     install -m 0644 "${ROOT}/share/icons/darts-hub.png" "$shared"
   fi
-  if [[ -f "$shared" ]]; then
-    icons="$shared"
-  else
-    icons="applications-games"
-  fi
-  write_desktop_entry "03-darts-hub.desktop" "Darts-Hub" "Darts-Hub" \
-    "/usr/local/bin/autodarts-darts-hub" "$icons"
-  install -d -o "$KIOSK_USER" -g "$(kiosk_group)" "${home}/.config/autostart"
-  cat >"${home}/.config/autostart/darts-hub.desktop" <<EOF
-[Desktop Entry]
-Type=Application
-Name=Darts-Hub
-Exec=/usr/local/bin/autodarts-darts-hub
-Terminal=false
-X-GNOME-Autostart-enabled=true
-EOF
-  chown "$KIOSK_USER:$(kiosk_group)" "${home}/.config/autostart/darts-hub.desktop"
-  if [[ -f "$menu" ]] && ! grep -q "/usr/local/bin/autodarts-darts-hub" "$menu"; then
-    local tmp
-    tmp="$(mktemp)"
-    awk -v cmd="/usr/local/bin/autodarts-darts-hub" '
-      { print }
-      index($0, "autodarts-chrome --url http://127.0.0.1:3180") { found = 1 }
-      found && !done && $0 ~ /<\/item>/ {
-        print "    <item label=\"Darts-Hub\">"
-        print "      <action name=\"Execute\">"
-        print "        <command>" cmd "</command>"
-        print "      </action>"
-        print "    </item>"
-        done = 1
-      }
-    ' "$menu" >"$tmp"
-    install -m 0644 -o "$KIOSK_USER" -g "$(kiosk_group)" "$tmp" "$menu"
-    rm -f "$tmp"
-  fi
-  stamp_desktop_order "$home" "${home}/Tools"
 }

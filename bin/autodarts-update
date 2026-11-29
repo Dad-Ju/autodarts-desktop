@@ -1,5 +1,5 @@
 #!/bin/bash
-# Update apt packages, then the board when a newer release is on disk afterwards.
+# CLI update: kiosk repo, quirks, apt, then board. Prefer Tools → Settings for GUI.
 set -u
 
 if [[ "$(id -u)" -ne 0 ]]; then
@@ -7,136 +7,114 @@ if [[ "$(id -u)" -ne 0 ]]; then
 fi
 
 ENV_FILE=/etc/autodarts-runner.env
+INSTALL_ROOT=/opt/autodarts-runner
+ROOT="$INSTALL_ROOT"
 KIOSK_USER=""
+REPO_URL=""
+PLAY_URL=""
+TRACK="stable"
+UVC=0
+DARTS_HUB=0
+
 if [[ -f "$ENV_FILE" ]]; then
-  line="$(grep -E '^KIOSK_USER=' "$ENV_FILE" | tail -n 1 || true)"
-  KIOSK_USER="${line#KIOSK_USER=}"
-  KIOSK_USER="${KIOSK_USER#\'}"
-  KIOSK_USER="${KIOSK_USER%\'}"
-  KIOSK_USER="${KIOSK_USER#\"}"
-  KIOSK_USER="${KIOSK_USER%\"}"
+  # shellcheck disable=SC1090
+  source "$ENV_FILE"
 fi
+
+if [[ ! -f "${INSTALL_ROOT}/modules/update.sh" ]]; then
+  echo "Kiosk is not installed at ${INSTALL_ROOT}."
+  exit 1
+fi
+
+# shellcheck source=/dev/null
+source "${INSTALL_ROOT}/modules/common.sh"
+# shellcheck source=/dev/null
+source "${INSTALL_ROOT}/modules/update.sh"
+# shellcheck source=/dev/null
+source "${INSTALL_ROOT}/modules/quirks.sh"
+
+lang_is_de() {
+  local lang="${LANG:-}"
+  if [[ -f /etc/default/locale ]]; then
+    lang="$(sed -n 's/^LANG=//p' /etc/default/locale | tail -n 1 | tr -d '"' || true)"
+  fi
+  case "$lang" in
+    de_*|de.*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+msg() {
+  if lang_is_de; then printf '%s\n' "$2"; else printf '%s\n' "$1"; fi
+}
 
 finish() {
   echo
-  echo "Update finished. You can close this window."
+  msg "Update finished. You can close this window." "Update fertig. Dieses Fenster kann geschlossen werden."
 }
 
-board_snapshot() {
-  local home="$1"
-  {
-    if [[ -f "${home}/.local/bin/autodarts" ]]; then
-      sha256sum "${home}/.local/bin/autodarts"
-    fi
-    find "${home}/.local/share/autodarts" -type f \
-      \( -name 'autodarts' -o -name 'VERSION' -o -name 'version' -o -name 'version.txt' \) \
-      -print0 2>/dev/null | sort -z | xargs -0 sha256sum 2>/dev/null
-  } | sha256sum | awk '{print $1}'
-}
-
-board_version() {
-  local home="$1"
-  local bin="${home}/.local/bin/autodarts"
-  local out=""
-  if [[ -x "$bin" ]]; then
-    out="$(runuser -u "$KIOSK_USER" -- timeout 5 "$bin" --version 2>/dev/null | head -n 1 || true)"
-    if [[ ! "$out" =~ [0-9] ]]; then
-      out=""
-    fi
+confirm_major_cli() {
+  local from="$1" to="$2" answer=""
+  local eta="${MAJOR_ETA_MINUTES:-15}"
+  echo
+  if lang_is_de; then
+    echo "Major-Update bereit: ${from} → ${to} (ca. ${eta} Min.)"
+    read -r -p "Für den nächsten Neustart vormerken? [j/N] " answer || true
+    case "$answer" in j|J|y|Y|ja|Ja|yes|Yes) return 0 ;; *) return 1 ;; esac
+  else
+    echo "Major update ready: ${from} → ${to} (about ${eta} min)"
+    read -r -p "Stage for next reboot? [y/N] " answer || true
+    case "$answer" in y|Y|yes|Yes) return 0 ;; *) return 1 ;; esac
   fi
-  if [[ -z "$out" ]]; then
-    out="$(curl -fsS --max-time 2 http://127.0.0.1:3180/api/version 2>/dev/null || true)"
-    out="${out//$'\n'/ }"
-  fi
-  if [[ -z "$out" ]]; then
-    out="unknown"
-  fi
-  printf '%s\n' "$out"
-}
-
-restart_board() {
-  local uid
-  uid="$(id -u "$KIOSK_USER")"
-  systemctl start "user@${uid}.service" || true
-  runuser -u "$KIOSK_USER" -- env \
-    XDG_RUNTIME_DIR="/run/user/${uid}" \
-    DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/${uid}/bus" \
-    systemctl --user restart autodarts.service
 }
 
 failed=0
 
-echo "Updating package lists..."
-if ! apt-get update; then
-  echo "Package list update failed."
-  failed=1
-fi
+msg "Checking kiosk updates..." "Prüfe Kiosk-Updates..."
+status="$(process_repo_update_interactive confirm_major_cli)" || failed=1
+echo "$status"
 
-echo
-echo "Installing package updates..."
-if ! DEBIAN_FRONTEND=noninteractive apt-get \
-  -o Dpkg::Options::=--force-confdef \
-  -o Dpkg::Options::=--force-confold \
-  upgrade -y; then
-  echo "Package upgrade failed."
-  failed=1
-fi
-
-echo
-echo "Removing cached packages and unused packages..."
-apt-get clean || true
-if ! DEBIAN_FRONTEND=noninteractive apt-get autoremove -y; then
-  echo "Unused packages could not be removed."
-  failed=1
-fi
-
-if [[ -x /usr/local/sbin/autodarts-aic8800-dkms ]]; then
+if declare -F update_enabled_quirks >/dev/null 2>&1; then
   echo
-  echo "Checking the Wi-Fi driver for any new kernel..."
-  if ! /usr/local/sbin/autodarts-aic8800-dkms --pending; then
-    echo "The running kernel still has its Wi-Fi driver. The new kernel was not selected for the next boot."
-    failed=1
-  fi
+  msg "Checking quirk updates..." "Prüfe Quirk-Updates..."
+  update_enabled_quirks || failed=1
 fi
 
 echo
-if [[ -z "$KIOSK_USER" ]] || ! id "$KIOSK_USER" >/dev/null 2>&1; then
-  echo "No kiosk user is configured, so the board was left as it is."
-  finish
-  exit "$failed"
-fi
-
-home="$(getent passwd "$KIOSK_USER" | cut -d: -f6)"
-bin="${home}/.local/bin/autodarts"
-if [[ ! -x "$bin" ]]; then
-  echo "The board program is not installed, so there is nothing to update."
-  finish
-  exit "$failed"
-fi
-
-before_version="$(board_version "$home")"
-before_files="$(board_snapshot "$home")"
-echo "Board is ${before_version}. Checking for a newer release..."
-if ! runuser -u "$KIOSK_USER" -- "$bin" update; then
-  echo "Board update failed. The installed release is unchanged."
-  failed=1
-  finish
-  exit "$failed"
-fi
-
-after_version="$(board_version "$home")"
-after_files="$(board_snapshot "$home")"
-if [[ "$before_files" == "$after_files" ]]; then
-  echo "Board is already current (${before_version})."
-  finish
-  exit "$failed"
-fi
-
-echo "Board updated (${before_version} -> ${after_version}). Restarting it..."
-if ! restart_board; then
-  echo "The new board release is installed, but the service did not restart."
+msg "Updating packages..." "Aktualisiere Pakete..."
+if ! run_apt_updates; then
+  msg "Package update failed." "Paket-Update fehlgeschlagen."
   failed=1
 fi
+
+echo
+msg "Checking the board..." "Prüfe das Board..."
+# Take the last status token line only (board CLI may still print noise on stderr).
+board_status="$(run_board_release_update | tail -n 1)" || true
+case "$board_status" in
+  updated\ *)
+    msg "Board updated (${board_status#updated })." "Board aktualisiert (${board_status#updated })."
+    ;;
+  updated_no_restart\ *)
+    msg "Board updated but did not restart." "Board aktualisiert, Neustart fehlgeschlagen."
+    failed=1
+    ;;
+  unchanged\ *)
+    msg "Board is current (${board_status#unchanged })." "Board ist aktuell (${board_status#unchanged })."
+    ;;
+  missing)
+    msg "Board not installed; skipped." "Board nicht installiert; übersprungen."
+    ;;
+  failed)
+    msg "Board update failed." "Board-Update fehlgeschlagen."
+    failed=1
+    ;;
+  *)
+    msg "Board update returned unexpected status: ${board_status:-<empty>}" \
+      "Board-Update lieferte unerwarteten Status: ${board_status:-<leer>}"
+    failed=1
+    ;;
+esac
 
 finish
 exit "$failed"

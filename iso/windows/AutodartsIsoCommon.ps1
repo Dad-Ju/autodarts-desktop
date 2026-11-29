@@ -341,9 +341,14 @@ function Write-KioskFlags {
     [bool]$Mt7601u,
     [bool]$Beta,
     [bool]$Uvc,
-    [bool]$DartsHub
+    [bool]$DartsHub,
+    [string]$RepoUrl = 'https://github.com/Dad-Ju/autodarts-desktop.git'
   )
   $lines = New-Object System.Collections.Generic.List[string]
+  if (-not [string]::IsNullOrWhiteSpace($RepoUrl)) {
+    [void]$lines.Add('--repo-url')
+    [void]$lines.Add($RepoUrl.Trim())
+  }
   if ($Ax900) { [void]$lines.Add('--ax900') }
   if ($Mt7601u) { [void]$lines.Add('--mt7601u') }
   if ($Beta) { [void]$lines.Add('--beta') }
@@ -357,12 +362,7 @@ function Write-KioskFlags {
   $text = if ($lines.Count) { ($lines -join "`n") + "`n" } else { '' }
   $utf8 = New-Object System.Text.UTF8Encoding $false
   [System.IO.File]::WriteAllText($Path, $text, $utf8)
-  if ($lines.Count) {
-    Write-Log ("first boot will run setup.sh with: " + ($lines -join ' '))
-  }
-  else {
-    Write-Log 'first boot will run setup.sh with no optional installers'
-  }
+  Write-Log ("first boot will run setup.sh with: " + ($lines -join ' '))
 }
 
 function Write-MbrTemplate {
@@ -440,7 +440,8 @@ function Build-AutodartsIso {
     [bool]$Mt7601u = $false,
     [bool]$Beta = $false,
     [bool]$Uvc = $false,
-    [bool]$DartsHub = $false
+    [bool]$DartsHub = $false,
+    [string]$RepoUrl = 'https://github.com/Dad-Ju/autodarts-desktop.git'
   )
 
   if (-not (Test-Path -LiteralPath $Script:PinPath)) {
@@ -480,7 +481,8 @@ function Build-AutodartsIso {
   Copy-RepoTree -Dest $embed
   Copy-Item -LiteralPath $Script:Preseed -Destination (Join-Path $tree 'preseed.cfg') -Force
   Write-KioskFlags -Path (Join-Path $embed 'iso\kiosk.flags') `
-    -Ax900:$Ax900 -Mt7601u:$Mt7601u -Beta:$Beta -Uvc:$Uvc -DartsHub:$DartsHub
+    -Ax900:$Ax900 -Mt7601u:$Mt7601u -Beta:$Beta -Uvc:$Uvc -DartsHub:$DartsHub `
+    -RepoUrl $RepoUrl
 
   Write-Log 'patching boot menus'
   if ($python) {

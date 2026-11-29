@@ -109,19 +109,20 @@ stamp_desktop_order() {
   local tools="$2"
   local n=1
   local path
+  shopt -s nullglob
   for path in \
     "${home}/Desktop/01-play.desktop" \
     "${home}/Desktop/02-board.desktop" \
-    "${home}/Desktop/03-darts-hub.desktop" \
     "${home}/Desktop/03-tools.desktop" \
-    "${home}/Desktop/04-restart-chrome.desktop" \
-    "${home}/Desktop/05-reboot.desktop" \
-    "${home}/Desktop/06-shutdown.desktop"
+    "${home}/Desktop"/quirk-*-launcher.desktop \
+    "${home}/Desktop/04-reboot.desktop" \
+    "${home}/Desktop/05-shutdown.desktop"
   do
     [[ -e "$path" ]] || continue
     touch -d "2020-01-01 00:00:0${n}" "$path"
     n=$((n + 1))
   done
+  shopt -u nullglob
 }
 
 install_desktop() {
@@ -129,18 +130,38 @@ install_desktop() {
   home="$(kiosk_home)"
   local tools="${home}/Tools"
   rm -rf "${home}/Desktop/Tools" "${home}/Desktop/Werkzeuge" \
-    "${home}/Desktop/03-restart-chrome.desktop"
+    "${home}/Desktop/03-restart-chrome.desktop" \
+    "${home}/Desktop/04-restart-chrome.desktop"
   install -d -o "$KIOSK_USER" -g "$(kiosk_group)" "${home}/Desktop" "$tools"
   install_anydesk
   install -m 0755 -o root -g root \
     "${ROOT}/bin/autodarts-update" /usr/local/bin/autodarts-update
   install -m 0755 -o root -g root \
+    "${ROOT}/bin/autodarts-settings" /usr/local/bin/autodarts-settings
+  install -m 0755 -o root -g root \
+    "${ROOT}/bin/autodarts-quirks" /usr/local/bin/autodarts-quirks
+  install -m 0755 -o root -g root \
+    "${ROOT}/bin/autodarts-api" /usr/local/bin/autodarts-api
+  install -m 0755 -o root -g root \
     "${ROOT}/bin/autodarts-diagnostics" /usr/local/bin/autodarts-diagnostics
+  install -m 0755 -o root -g root \
+    "${ROOT}/bin/autodarts-first-setup-wizard" /usr/local/bin/autodarts-first-setup-wizard
   cat >/etc/sudoers.d/autodarts-update <<EOF
 ${KIOSK_USER} ALL=(root) NOPASSWD: /usr/local/bin/autodarts-update
 EOF
   chmod 0440 /etc/sudoers.d/autodarts-update
   visudo -cf /etc/sudoers.d/autodarts-update >/dev/null
+  cat >/etc/sudoers.d/autodarts-settings <<EOF
+Defaults!/usr/local/bin/autodarts-settings env_keep += "DISPLAY XAUTHORITY XDG_RUNTIME_DIR DBUS_SESSION_BUS_ADDRESS LANG LANGUAGE LC_ALL"
+${KIOSK_USER} ALL=(root) NOPASSWD: /usr/local/bin/autodarts-settings
+EOF
+  chmod 0440 /etc/sudoers.d/autodarts-settings
+  visudo -cf /etc/sudoers.d/autodarts-settings >/dev/null
+  cat >/etc/sudoers.d/autodarts-quirks <<EOF
+${KIOSK_USER} ALL=(root) NOPASSWD: /usr/local/bin/autodarts-quirks
+EOF
+  chmod 0440 /etc/sudoers.d/autodarts-quirks
+  visudo -cf /etc/sudoers.d/autodarts-quirks >/dev/null
   cat >/etc/sudoers.d/autodarts-diagnostics <<EOF
 ${KIOSK_USER} ALL=(root) NOPASSWD: /usr/local/bin/autodarts-diagnostics
 EOF
@@ -160,42 +181,44 @@ EOF
   write_desktop_entry "01-play.desktop" "Play" "Play" "/usr/local/bin/autodarts-chrome" "${icons}/play.png"
   write_desktop_entry "02-board.desktop" "Board" "Board" "/usr/local/bin/autodarts-chrome --url http://127.0.0.1:3180" "${icons}/board.png"
   write_desktop_entry "03-tools.desktop" "Tools" "Tools" "pcmanfm ${tools}" "folder"
-  write_desktop_entry "04-restart-chrome.desktop" "Chrome Restart" "Chrome Neustarten" "/usr/local/bin/autodarts-chrome --restart" "${icons}/restart.png"
-  write_desktop_entry "05-reboot.desktop" "Restart" "Neustarten" "/usr/local/bin/autodarts-power reboot" "${icons}/reboot.png"
-  write_desktop_entry "06-shutdown.desktop" "Shutdown" "Herunterfahren" "/usr/local/bin/autodarts-power shutdown" "${icons}/shutdown.png"
+  write_desktop_entry "04-reboot.desktop" "Restart" "Neustarten" "/usr/local/bin/autodarts-power reboot" "${icons}/reboot.png"
+  write_desktop_entry "05-shutdown.desktop" "Shutdown" "Herunterfahren" "/usr/local/bin/autodarts-power shutdown" "${icons}/shutdown.png"
   place_desktop_icons "$home"
   write_desktop_entry "01-terminal.desktop" "Terminal" "Terminal" "/usr/bin/xfce4-terminal" "utilities-terminal" "$tools"
+  write_desktop_entry "02-anydesk.desktop" "AnyDesk" "AnyDesk" "/usr/bin/anydesk" "anydesk" "$tools"
+  write_desktop_entry "03-settings.desktop" "Settings" "Einstellungen" "/usr/local/bin/autodarts-settings" "preferences-system" "$tools"
+  write_desktop_entry "04-restart-chrome.desktop" "Chrome Restart" "Chrome Neustarten" "/usr/local/bin/autodarts-chrome --restart" "${icons}/restart.png" "$tools"
   write_desktop_entry "05-diagnostics.desktop" "Diagnostics" "Diagnose" "/usr/bin/xfce4-terminal --hold -e /usr/local/bin/autodarts-diagnostics" "text-x-generic" "$tools"
-  write_desktop_entry "03-update.desktop" "Update" "Aktualisieren" "/usr/bin/xfce4-terminal --hold -e /usr/local/bin/autodarts-update" "system-software-update" "$tools"
-  write_desktop_entry "04-display.desktop" "Display" "Bildschirm" "/usr/local/bin/autodarts-display" "preferences-desktop-display" "$tools"
-  rm -f "${home}/Desktop/04-network.desktop" \
+  # Display lives in Settings now; Diagnostics stays as its own Tools entry.
+  rm -f "${tools}/03-update.desktop" \
+    "${tools}/04-display.desktop" \
+    "${tools}/06-diagnostics.desktop" \
+    "${home}/Desktop/04-restart-chrome.desktop" \
+    "${home}/Desktop/05-reboot.desktop" \
+    "${home}/Desktop/06-shutdown.desktop" \
+    "${home}/Desktop/04-network.desktop" \
     "${home}/Desktop/04-terminal.desktop" \
     "${home}/Desktop/07-anydesk.desktop"
-  if [[ -x /usr/bin/anydesk ]]; then
-    write_desktop_entry "02-anydesk.desktop" "AnyDesk" "AnyDesk" "/usr/bin/anydesk" "anydesk" "$tools"
+  if [[ ! -x /usr/bin/anydesk ]]; then
+    rm -f "${tools}/02-anydesk.desktop"
   fi
-  local lang play board restart terminal update display reboot shutdown
+  local lang play settings restart reboot shutdown
   lang="$(desktop_language)"
   if [[ "$lang" == de ]]; then
     play="Play"
-    board="Board"
+    settings="Einstellungen"
     restart="Chrome Neustarten"
-    terminal="Terminal"
-    update="Aktualisieren"
-    display="Bildschirm"
     reboot="Neustarten"
     shutdown="Herunterfahren"
   else
     play="Play"
-    board="Board"
+    settings="Settings"
     restart="Chrome Restart"
-    terminal="Terminal"
-    update="Update"
-    display="Display"
     reboot="Restart"
     shutdown="Shutdown"
   fi
   install -d -o "$KIOSK_USER" -g "$(kiosk_group)" "${home}/.config/openbox"
+  # Keep the right-click menu short: Play, Settings, Chrome Restart, power.
   cat >"${home}/.config/openbox/menu.xml" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <openbox_menu xmlns="http://openbox.org/3.4/menu">
@@ -205,29 +228,9 @@ EOF
         <command>/usr/local/bin/autodarts-chrome</command>
       </action>
     </item>
-    <item label="${board}">
+    <item label="${settings}">
       <action name="Execute">
-        <command>/usr/local/bin/autodarts-chrome --url http://127.0.0.1:3180</command>
-      </action>
-    </item>
-    <item label="${terminal}">
-      <action name="Execute">
-        <command>/usr/bin/xfce4-terminal</command>
-      </action>
-    </item>
-    <item label="AnyDesk">
-      <action name="Execute">
-        <command>/usr/bin/anydesk</command>
-      </action>
-    </item>
-    <item label="${update}">
-      <action name="Execute">
-        <command>/usr/bin/xfce4-terminal --hold -e /usr/local/bin/autodarts-update</command>
-      </action>
-    </item>
-    <item label="${display}">
-      <action name="Execute">
-        <command>/usr/local/bin/autodarts-display</command>
+        <command>/usr/local/bin/autodarts-settings</command>
       </action>
     </item>
     <item label="${restart}">
