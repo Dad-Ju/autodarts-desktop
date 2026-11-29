@@ -173,18 +173,19 @@ The title-bar buttons close, minimize, and maximize a window. Alt+F4 or Ctrl+Alt
 | Play | Play site once the board is set up. Before that, the local board page. An open window is reused |
 | Board | Local board page at http://127.0.0.1:3180, in the Chrome window that is already open |
 | Darts-Hub | Extension manager, directly under Board, on the default profile. The setup assistant stays closed. Open it later from the menu inside Darts-Hub to add other tools. Once the board has an id, darts-caller receives that id (`-B`) and `~/autodarts/darts-caller-speaker` as its media path (`-M`). A value already filled in is left as it is. The icon is the one Darts-Hub ships |
-| Tools | Folder with Terminal, AnyDesk, Update, and Display |
+| Tools | Folder with Terminal, AnyDesk, Diagnostics, Update, and Display |
+| Diagnostics / Diagnose | Builds a redacted support zip. Asks what to collect, then whether to upload |
 | Display / Bildschirm | Turns the monitor. Landscape, portrait left, portrait right, or upside down. The choice is kept |
 | Chrome Restart / Chrome Neustarten | Close Chromium if it is open, then open the play page |
 | Restart / Neustarten, Shutdown / Herunterfahren | Power actions, no password |
 
-Diagnostics is in Tools. It builds a redacted support bundle and asks what to collect (`all`, `autodarts`, `dartshub`). The prompts follow the system language (German when `LANG` starts with `de_`). Before any upload it warns that [logs.juu.run](https://logs.juu.run/) is a third-party PrivateBin server. If you upload, the local copy is deleted and you get a short share link that is case-sensitive and will not be shown again. If you skip, the zip stays in `~/Tools/diagnostics/` for SSH/SFTP or your own upload. CLI flags: `--upload` / `--no-upload`. `darthub` is accepted as an alias for `dartshub`. Public IPs, obvious token/password fields, and email addresses are redacted.
+Diagnostics lives in Tools as Diagnostics / Diagnose. It asks what to collect (`all`, `autodarts`, or `dartshub`; `darthub` is accepted as an alias) and the prompts follow the system language (German when `LANG` starts with `de_`). Before any upload it warns that [logs.juu.run](https://logs.juu.run/) is a third-party PrivateBin server. Data is encrypted on the machine first. If you upload, the local copy is deleted and you get a short Shlink URL on `logs.juu.run`; that link is case-sensitive and will not be shown again, so copy it immediately. If you skip, a `.zip` stays in `~/Tools/diagnostics/` for SSH/SFTP or your own upload. CLI: `autodarts-diagnostics`, with `--mode` and `--upload` / `--no-upload`. Public IPs, obvious token/password fields, and email addresses are redacted; private/local IPs stay.
 
 Update installs available apt packages, drops the package cache, and removes packages that are no longer needed. Debian keeps the running kernel and the newest one. It replaces the board only when that check downloads a newer release, then restarts the board. Each boot also caps the system journal, rotates the kiosk logs, clears temporary files and crash dumps, and trims Chromium's cache when it grows past 200 MB. Saved sign-in and the board calibration stay.
 
-The firewall drops new connections from the network. SSH and ping still answer. DHCP and the machine's own outbound traffic, including the board service, AnyDesk, and updates, are allowed. The local board page is only reachable on the machine itself. Terminal, AnyDesk, Update, and Display are in that folder. Display keeps the monitor rotation, including a vertical mount, and applies it again at the next login. AnyDesk also starts in the tray with the desktop.
+The firewall drops new connections from the network. SSH and ping still answer. DHCP and the machine's own outbound traffic, including the board service, AnyDesk, and updates, are allowed. The local board page is only reachable on the machine itself. Terminal, AnyDesk, Diagnostics, Update, and Display are in that folder. Display keeps the monitor rotation, including a vertical mount, and applies it again at the next login. AnyDesk also starts in the tray with the desktop.
 
-Play, Board, Darts-Hub, and Tools keep those names in every language. On a German install the other names are Chrome Neustarten, Neustarten, and Herunterfahren. Any other language uses Chrome Restart, Restart, and Shutdown. The icons sit in that order. There is no wastebasket on the desktop. Play uses the Autodarts mark from the aqua logo, without the wordmark. The right-click menu uses the same names.
+Play, Board, Darts-Hub, and Tools keep those names in every language. On a German install the other names are Diagnose, Chrome Neustarten, Neustarten, and Herunterfahren. Any other language uses Diagnostics, Chrome Restart, Restart, and Shutdown. The icons sit in that order. There is no wastebasket on the desktop. Play uses the Autodarts mark from the aqua logo, without the wordmark. The right-click menu uses the same names.
 
 The bottom bar shows a board light, CPU load, CPU temperature, memory load, the hostname, and the IP address. The light is red when the board is stopped, purple while it is calibrating, and green while it is running. Click the light to open the local board page. Wi-Fi, volume, and Bluetooth are the tray icons on the right. The volume icon is a slider for the analog jack. Right-click it and choose Settings to see the sound cards. The Wi-Fi icon joins a network.
 
@@ -243,7 +244,7 @@ On boot, `autodarts-runner.service` runs `setup.sh boot`. That fast-forwards `/o
 | `bin/autodarts-panel-host` | Hostname and IP address for the bar |
 | `bin/autodarts-anydesk` | Starts AnyDesk in the tray |
 | `bin/autodarts-update` | Apt upgrade, then the board when a newer release is available |
-| `bin/autodarts-diagnostics` | Collects a redacted diagnostics bundle for bug reports |
+| `bin/autodarts-diagnostics` | Tools diagnostics: redacted zip, optional PrivateBin upload to logs.juu.run |
 | `bin/autodarts-wallpaper` | Next community wallpaper |
 | `bin/autodarts-display` | Turns the monitor and keeps the choice |
 | `bin/autodarts-maintain` | Journal cap, log rotation, and boot cleanup |
@@ -273,6 +274,7 @@ On the machine, `setup.sh` is also linked from `/usr/local/sbin/autodarts-runner
 | AX900 driver | https://github.com/shenmintao/aic8800d80 | Only with `--ax900`. AIC8800D80, commit `3e9b91be1da35cb4d11556288b44c1b4d04f0670` on `legacy-mcu1`. Needs internet during setup, and Secure Boot off. The stick itself cannot provide that connection yet |
 | MT7601U firmware | Debian package `firmware-misc-nonfree` | Only with `--mt7601u`, from the `non-free-firmware` component |
 | Windows xorriso bundle | https://github.com/PeyTy/xorriso-exe-for-windows | First Windows ISO build. Pinned in `iso/windows/tools.pin`, unpacked into `iso/windows/tools/` |
+| Diagnostics paste host | https://logs.juu.run/ | Optional upload from Tools → Diagnostics. PrivateBin under `/past/`, short links via Shlink. Third-party server; link is case-sensitive and shown once |
 
 Packages come from the machine's apt repositories: Chromium (`chromium`, or `chromium-browser` when that is the real package), Openbox, pcmanfm, xterm, tint2, NetworkManager, nm-applet, Volume Icon, Blueman, xfce4-terminal, and PipeWire. AnyDesk comes from AnyDesk's own apt repository.
 
