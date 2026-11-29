@@ -112,6 +112,7 @@ tar -C "$repo" \
   --exclude iso/cache \
   --exclude iso/work \
   --exclude iso/out \
+  --exclude iso/windows/tools \
   -cf - . | tar -C "${tree}/autodarts-runner" -xf -
 install -m 0644 "${here}/preseed.cfg" "${tree}/preseed.cfg"
 flags="${tree}/autodarts-runner/iso/kiosk.flags"
@@ -128,68 +129,7 @@ else
 fi
 chmod 0755 "${tree}/autodarts-runner/iso/"*.sh "${tree}/autodarts-runner/setup.sh" "${tree}/autodarts-runner/bin/"*
 
-python3 - "$tree" <<'PY'
-import sys
-from pathlib import Path
-
-root = Path(sys.argv[1])
-append = (
-    "priority=high "
-    "preseed/file=/cdrom/preseed.cfg vga=788 "
-    "initrd=/install.amd/initrd.gz --- quiet"
-)
-label = f"""label autodarts
-    menu label ^Autodarts install
-    menu default
-    kernel /install.amd/vmlinuz
-    append {append}
-
-"""
-txt = root / "isolinux" / "txt.cfg"
-if not txt.is_file():
-    raise SystemExit("isolinux/txt.cfg is missing; this is not the expected netinst layout")
-for cfg in (root / "isolinux").glob("*.cfg"):
-    cfg.write_text(cfg.read_text().replace("menu default\n", ""))
-body = txt.read_text()
-if "label autodarts" not in body:
-    body = label + body
-txt.write_text(body)
-
-for cfg in (root / "isolinux").glob("*.cfg"):
-    text = cfg.read_text()
-    new = text.replace("timeout 0", "timeout 20")
-    if new != text:
-        cfg.write_text(new)
-
-grub = root / "boot" / "grub" / "grub.cfg"
-if not grub.is_file():
-    raise SystemExit("boot/grub/grub.cfg is missing; this is not the expected netinst layout")
-text = grub.read_text()
-entry = """menuentry 'Autodarts install' {
-    linux    /install.amd/vmlinuz priority=high preseed/file=/cdrom/preseed.cfg vga=788 --- quiet
-    initrd   /install.amd/initrd.gz
-}
-
-"""
-if "Autodarts install" not in text:
-    marker = "menuentry "
-    at = text.find(marker)
-    if at < 0:
-        raise SystemExit("grub.cfg has no menuentry")
-    text = text[:at] + entry + text[at:]
-text = text.replace("set timeout=0", "set timeout=2")
-text = text.replace("set timeout=5", "set timeout=2")
-if "set timeout=" not in text:
-    text = "set timeout=2\n" + text
-if "set default=" not in text:
-    text = "set default=0\n" + text
-grub.write_text(text)
-
-vmlinuz = root / "install.amd" / "vmlinuz"
-initrd = root / "install.amd" / "initrd.gz"
-if not vmlinuz.is_file() or not initrd.is_file():
-    raise SystemExit("install.amd kernel or initrd is missing")
-PY
+python3 "${here}/patch-boot.py" "$tree"
 
 mbr="${work}/isohdpfx.bin"
 dd if="$iso_src" bs=1 count=432 of="$mbr" status=none

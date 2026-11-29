@@ -3,6 +3,10 @@
 iso/cache/
 iso/work/
 iso/out/
+iso/windows/tools/*
+!iso/windows/tools/.gitignore
 *~
 .*.swp
 .DS_Store
+__pycache__/
+*.py[cod]

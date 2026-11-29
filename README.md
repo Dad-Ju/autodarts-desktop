@@ -57,6 +57,37 @@ sudo dd if=iso/out/autodarts-13.8.0-amd64-netinst.iso of=/dev/sdX bs=4M conv=fsy
 
 The build needs `curl`, `xorriso`, `gzip`, `cpio`, `sha256sum`, and `python3`. `iso/cache/` keeps the downloaded netinst. `iso/work/` and `iso/out/` are rebuild products. All three stay out of git.
 
+### Build on Windows
+
+`iso/windows/Build-AutodartsIso.ps1` does the same rebuild on Windows without WSL. It downloads the pinned netinst, applies the same boot patch rules, and writes the hybrid ISO with pinned tools fetched on first run into `iso/windows/tools/` (see `iso/windows/tools.pin`). No extra runtime is required for the default path.
+
+From a Git clone or a GitHub ZIP download, extract/open the repo and start from the root:
+
+- Double-click `build-iso-windows.cmd`, or
+- run this in PowerShell:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\iso\windows\Build-AutodartsIso.ps1 -Gui
+```
+
+On startup, the app checks whether `iso/out/autodarts-<pinned-netinst>.iso` already exists:
+
+- if it exists, it asks whether to write that ISO to USB
+- if it does not exist, it starts a new ISO build
+
+USB media is optional. Building an ISO does not require a USB stick.
+
+The window has checkboxes for `--ax900`, `--mt7601u`, `--uvc`, `--darts-hub`, and `--beta`, plus **Build ISO**, **Flash USB**, and **Build and flash**. CLI works too:
+
+```powershell
+.\Build-AutodartsIso.ps1 -Ax900 -Mt7601u -Uvc -DartsHub
+.\Build-AutodartsIso.ps1 -ListDrives
+.\Build-AutodartsIso.ps1 -ListDrives -IncludeFixedDisks
+.\Build-AutodartsIso.ps1 -SkipBuild -FlashDrive 1
+```
+
+Flashing erases the chosen disk and needs administrator rights once. By default only USB/SD disks are offered. The GUI has an advanced toggle to include non-removable disks (for labs/VMs), and those selections require an extra confirmation. System and boot disks are always refused. The finished ISO is still under `iso/out/`, same name as on Linux.
+
 ### A newer Debian netinst
 
 `iso/debian-netinst.pin` is the only place that names the Debian image. `iso/build-iso.sh` reads it, downloads `SHA256SUMS` from that directory, and refuses to continue unless the published file contains the pinned checksum. A newer point release is a new pin. The rest of the build stays the same.
@@ -215,6 +246,9 @@ On boot, `autodarts-runner.service` runs `setup.sh boot`. That fast-forwards `/o
 | `bin/autodarts-maintain` | Journal cap, log rotation, and boot cleanup |
 | `bin/autodarts-aic8800-dkms` | Builds the AX900 driver for a new kernel |
 | `iso/build-iso.sh` | Rebuilds the Debian netinst with this tree embedded |
+| `iso/patch-boot.py` | Rewrites isolinux and grub for the Autodarts install entry |
+| `iso/windows/Build-AutodartsIso.ps1` | Same rebuild on Windows, with an optional USB flash UI |
+| `build-iso-windows.cmd` | Double-click launcher from repo root for the Windows ISO builder |
 | `share/` | Openbox, pcmanfm, tint2, xinit, icons, and the Chromium policy template |
 | `share/screenshots/` | Desktop, board page, and Tools, from a running kiosk |
 
@@ -235,6 +269,7 @@ On the machine, `setup.sh` is also linked from `/usr/local/sbin/autodarts-runner
 | This repo | `REPO_URL` in `/etc/autodarts-runner.env` | Boot, and only after you set it |
 | AX900 driver | https://github.com/shenmintao/aic8800d80 | Only with `--ax900`. AIC8800D80, commit `3e9b91be1da35cb4d11556288b44c1b4d04f0670` on `legacy-mcu1`. Needs internet during setup, and Secure Boot off. The stick itself cannot provide that connection yet |
 | MT7601U firmware | Debian package `firmware-misc-nonfree` | Only with `--mt7601u`, from the `non-free-firmware` component |
+| Windows xorriso bundle | https://github.com/PeyTy/xorriso-exe-for-windows | First Windows ISO build. Pinned in `iso/windows/tools.pin`, unpacked into `iso/windows/tools/` |
 
 Packages come from the machine's apt repositories: Chromium (`chromium`, or `chromium-browser` when that is the real package), Openbox, pcmanfm, xterm, tint2, NetworkManager, nm-applet, Volume Icon, Blueman, xfce4-terminal, and PipeWire. AnyDesk comes from AnyDesk's own apt repository.
 

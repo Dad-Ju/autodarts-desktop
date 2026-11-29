@@ -1,0 +1,6 @@
+# Pinned Windows xorriso from https://github.com/PeyTy/xorriso-exe-for-windows
+# Downloaded into iso/windows/tools/ on first build. Do not commit the binary.
+file=xorriso.exe
+sha256=3e10699612e9151e911d5b66ae0a2b197b7600813389183e28674f091b6ee218
+url=https://raw.githubusercontent.com/PeyTy/xorriso-exe-for-windows/master/xorriso.exe
+mode=cygwin_bundle
