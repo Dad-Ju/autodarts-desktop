@@ -1,0 +1,26 @@
+#!/bin/bash
+# Advance the desktop wallpaper by one official landscape image.
+set -u
+
+dir=/usr/local/share/autodarts-runner/wallpapers
+shopt -s nullglob
+files=("${dir}"/*-landscape.png)
+((${#files[@]})) || exit 0
+
+cache="${XDG_CACHE_HOME:-${HOME}/.cache}"
+mkdir -p "$cache"
+state="${cache}/autodarts-wallpaper-index"
+index=0
+if [[ -r "$state" ]]; then
+  read -r index <"$state" || index=0
+  [[ "$index" =~ ^[0-9]+$ ]] || index=0
+  index=$(( (index + 1) % ${#files[@]} ))
+fi
+printf '%s\n' "$index" >"$state"
+
+if ! command -v pcmanfm >/dev/null 2>&1; then
+  exit 0
+fi
+# pcmanfm applies the image and then sometimes never returns.
+timeout 5 pcmanfm --set-wallpaper="${files[$index]}" --wallpaper-mode=crop >/dev/null 2>&1 || true
+exit 0

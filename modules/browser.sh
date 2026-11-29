@@ -20,17 +20,7 @@ install_browser() {
 
   for policy_dir in /etc/chromium/policies/managed /etc/chromium-browser/policies/managed; do
     install -d "$policy_dir"
-    python3 - "$PLAY_URL" "${ROOT}/share/chromium-policy.json" "${policy_dir}/autodarts-kiosk.json" <<'PY'
-import json
-import sys
-
-url, source, dest = sys.argv[1:]
-with open(source, encoding="utf-8") as handle:
-    policy = json.loads(handle.read().replace("__PLAY_URL__", url))
-with open(dest, "w", encoding="utf-8") as handle:
-    json.dump(policy, handle, indent=2)
-    handle.write("\n")
-PY
+    install -m 0644 "${ROOT}/share/chromium-policy.json" "${policy_dir}/autodarts-kiosk.json"
   done
 
   if ! name="$(chrome_binary_name)"; then

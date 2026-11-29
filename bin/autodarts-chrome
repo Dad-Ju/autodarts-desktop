@@ -1,5 +1,5 @@
 #!/bin/bash
-# Open the play page once. Closing the window leaves the desktop in place.
+# Open the board page until the board is signed in and connected, then the play page.
 set -u
 
 ENV_FILE=/etc/autodarts-runner.env
@@ -17,17 +17,68 @@ if [[ -f "$ENV_FILE" ]]; then
 fi
 
 PROFILE="${HOME}/.config/autodarts-kiosk-chromium"
+BOARD_URL="http://127.0.0.1:3180"
 RESTART=0
+READY_CHECK=0
+EXPLICIT_URL=0
 TARGET_URL="$PLAY_URL"
+
+board_ready() {
+  local config="${HOME}/.config/autodarts/config.toml"
+  [[ -f "$config" ]] || return 1
+  python3 - "$config" <<'PY' || return 1
+import re, sys
+text = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+
+def value(key):
+    match = re.search(
+        r"""(?m)^\s*""" + key + r"""\s*=\s*(?:"([^"]*)"|'([^']*)'|(\S+))""",
+        text,
+    )
+    if not match:
+        return ""
+    return next(part for part in match.groups() if part is not None).strip()
+
+raise SystemExit(0 if value("board_id") and value("api_key") else 1)
+PY
+  local json
+  json="$(curl -fsS --max-time 2 http://127.0.0.1:3180/api/state 2>/dev/null || true)"
+  [[ -n "$json" ]] || return 1
+  python3 -c 'import json,sys; raise SystemExit(0 if json.loads(sys.argv[1]).get("connected") is True else 1)' "$json"
+}
+
+watch_until_ready() {
+  local lock="${XDG_CACHE_HOME:-${HOME}/.cache}/autodarts-play-watch.lock"
+  mkdir -p "$(dirname "$lock")"
+  nohup bash -c '
+    lock="$1"
+    play="$2"
+    self="$3"
+    exec 9>"$lock"
+    flock -n 9 || exit 0
+    while true; do
+      if "$self" --ready-check; then
+        exec "$self" --url "$play"
+      fi
+      sleep 5
+    done
+  ' _ "$lock" "$PLAY_URL" "$0" >/dev/null 2>&1 &
+}
+
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --restart)
       RESTART=1
       shift
       ;;
+    --ready-check)
+      READY_CHECK=1
+      shift
+      ;;
     --url)
       [[ $# -ge 2 ]] || exit 1
       TARGET_URL="$2"
+      EXPLICIT_URL=1
       shift 2
       ;;
     *)
@@ -35,6 +86,32 @@ while [[ $# -gt 0 ]]; do
       ;;
   esac
 done
+
+if [[ "$READY_CHECK" -eq 1 ]]; then
+  board_ready
+  exit $?
+fi
+
+if [[ "$EXPLICIT_URL" -eq 0 ]]; then
+  if board_ready; then
+    TARGET_URL="$PLAY_URL"
+  else
+    TARGET_URL="$BOARD_URL"
+    watch_until_ready
+  fi
+fi
+
+nudge_maximized() {
+  command -v wmctrl >/dev/null 2>&1 || return 0
+  (
+    i=0
+    while [ "$i" -lt 20 ]; do
+      wmctrl -x -r 'chromium.Chromium' -b add,maximized_vert,maximized_horz >/dev/null 2>&1 || true
+      i=$((i + 1))
+      sleep 0.25
+    done
+  ) &
+}
 
 CHROME=""
 for candidate in chromium chromium-browser chromium-browser-stable; do
@@ -48,13 +125,27 @@ if [[ -z "$CHROME" ]]; then
   exit 1
 fi
 
+running=0
 if pgrep -f -- "--user-data-dir=${PROFILE}" >/dev/null 2>&1; then
-  if [[ "$RESTART" -eq 1 ]]; then
-    pkill -f -- "--user-data-dir=${PROFILE}" >/dev/null 2>&1 || true
-    sleep 0.5
-  else
-    exit 0
-  fi
+  running=1
+fi
+if [[ "$RESTART" -eq 1 ]]; then
+  pkill -f -- "--user-data-dir=${PROFILE}" >/dev/null 2>&1 || true
+  sleep 0.5
+  running=0
+fi
+
+# A second launch with the same profile hands the address to the open window.
+# --window-size would undo the maximized state and leave a 960x640 window.
+if [[ "$running" -eq 1 ]]; then
+  nudge_maximized
+  exec "$CHROME" \
+    --password-store=basic \
+    --ozone-platform=x11 \
+    --start-maximized \
+    --disk-cache-size=104857600 \
+    --user-data-dir="$PROFILE" \
+    "$TARGET_URL"
 fi
 
 mkdir -p "${PROFILE}/Default"
@@ -92,6 +183,7 @@ for _ in $(seq 1 30); do
   sleep 2
 done
 
+nudge_maximized
 exec "$CHROME" \
   --password-store=basic \
   --no-first-run \
@@ -103,5 +195,7 @@ exec "$CHROME" \
   --check-for-update-interval=31536000 \
   --autoplay-policy=no-user-gesture-required \
   --ozone-platform=x11 \
+  --start-maximized \
+  --disk-cache-size=104857600 \
   --user-data-dir="$PROFILE" \
   "$TARGET_URL"

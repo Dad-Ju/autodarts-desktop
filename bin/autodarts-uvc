@@ -1,0 +1,258 @@
+#!/bin/bash
+# Patched camera driver so several Motion-JPEG cameras fit on one USB 2.0 bus.
+# Autodarts ships this only as a one-off installer for the running kernel.
+# A kernel update calls this with the new version and leaves the running driver loaded.
+set -u
+
+mark_dir=/var/lib/autodarts-uvc
+
+running_kernel() {
+  uname -r
+}
+
+kernel_major() {
+  printf '%s\n' "$1" | grep -oE '^[0-9]+\.[0-9]+' | head -n 1
+}
+
+kernel_triple() {
+  printf '%s\n' "$1" | grep -oE '^[0-9]+\.[0-9]+\.[0-9]+' | head -n 1
+}
+
+headers_ready() {
+  [[ -d "/lib/modules/${1}/build" ]]
+}
+
+module_dir() {
+  printf '%s\n' "/lib/modules/${1}/kernel/drivers/media/usb/uvc"
+}
+
+already_built() {
+  [[ -f "${mark_dir}/${1}" ]]
+}
+
+uvc_files() {
+  printf '%s\n' Kconfig Makefile uvc_ctrl.c uvc_debugfs.c uvc_driver.c uvc_entity.c \
+    uvc_isight.c uvc_metadata.c uvc_queue.c uvc_status.c uvc_v4l2.c uvc_video.c uvcvideo.h
+}
+
+copy_local_sources() {
+  local dest="$1" dir
+  for dir in "$@"; do
+    [[ "$dir" == "$dest" ]] && continue
+    if [[ -f "${dir}/uvc_video.c" && -f "${dir}/Makefile" ]]; then
+      cp -a "${dir}/." "${dest}/"
+      return 0
+    fi
+  done
+  return 1
+}
+
+fetch_one() {
+  curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 -A autodarts-runner \
+    -o "$2" "$1"
+}
+
+fetch_sources() {
+  local ver="$1" dest="$2" triple major file
+  triple="$(kernel_triple "$ver")"
+  major="$(kernel_major "$ver")"
+  mkdir -p "$dest"
+  if copy_local_sources "$dest" \
+    "/usr/local/share/autodarts-runner/uvc/${triple}" \
+    "/usr/local/share/autodarts-runner/uvc/${major}"; then
+    return 0
+  fi
+  for file in $(uvc_files); do
+    if [[ -n "$triple" ]] && fetch_one \
+      "https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/drivers/media/usb/uvc/${file}?h=v${triple}" \
+      "${dest}/${file}"; then
+      continue
+    fi
+    if [[ -n "$major" ]] && fetch_one \
+      "https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/plain/drivers/media/usb/uvc/${file}?h=v${major}" \
+      "${dest}/${file}"; then
+      continue
+    fi
+    return 1
+  done
+}
+
+apply_patch() {
+  local src="$1"
+  python3 - "${src}/uvc_video.c" <<'PY'
+import pathlib, sys
+path = pathlib.Path(sys.argv[1])
+text = path.read_text()
+if "dwMaxPayloadTransferSize = 0x300" in text:
+    raise SystemExit(0)
+override = (
+    "\tif (format->flags & UVC_FMT_FLAG_COMPRESSED)\n"
+    "\t\tctrl->dwMaxPayloadTransferSize = 0x300;\n"
+)
+official = "ctrl->dwMaxPayloadTransferSize = bandwidth;\n\t}\n}"
+newer = "\t\tctrl->dwMaxPayloadTransferSize = stream->maxpsize;\n\t}\n}"
+if official in text:
+    text = text.replace(official, "ctrl->dwMaxPayloadTransferSize = bandwidth;\n\t}\n" + override + "}", 1)
+elif newer in text:
+    text = text.replace(newer, "\t\tctrl->dwMaxPayloadTransferSize = stream->maxpsize;\n\t}\n\n" + override + "}", 1)
+else:
+    raise SystemExit(1)
+path.write_text(text)
+PY
+  grep -q 'dwMaxPayloadTransferSize = 0x300' "${src}/uvc_video.c"
+}
+
+install_module() {
+  local ver="$1" built="$2" dir bak packed
+  dir="$(module_dir "$ver")"
+  [[ -d "$dir" ]] || return 1
+  if command -v strip >/dev/null 2>&1; then
+    strip --strip-debug "$built" || true
+  fi
+  if [[ -f "${dir}/uvcvideo.ko.xz" ]]; then
+    bak="${dir}/uvcvideo.ko.xz.autodarts-bak"
+    [[ -f "$bak" ]] || cp -a "${dir}/uvcvideo.ko.xz" "$bak"
+    packed="$(mktemp)"
+    xz -c -f --check=crc32 --lzma2=dict=1MiB "$built" >"$packed"
+    mv "$packed" "${dir}/uvcvideo.ko.xz"
+    chmod 0644 "${dir}/uvcvideo.ko.xz"
+    rm -f "${dir}/uvcvideo.ko"
+  else
+    bak="${dir}/uvcvideo.ko.autodarts-bak"
+    [[ -f "$bak" || ! -f "${dir}/uvcvideo.ko" ]] || cp -a "${dir}/uvcvideo.ko" "$bak"
+    install -m 0644 "$built" "${dir}/uvcvideo.ko"
+  fi
+  depmod -a "$ver"
+}
+
+restore_module() {
+  local ver="$1" dir
+  dir="$(module_dir "$ver")"
+  if [[ -f "${dir}/uvcvideo.ko.xz.autodarts-bak" ]]; then
+    cp -a "${dir}/uvcvideo.ko.xz.autodarts-bak" "${dir}/uvcvideo.ko.xz"
+  elif [[ -f "${dir}/uvcvideo.ko.autodarts-bak" ]]; then
+    cp -a "${dir}/uvcvideo.ko.autodarts-bak" "${dir}/uvcvideo.ko"
+  else
+    return 1
+  fi
+  depmod -a "$ver"
+}
+
+build_for() {
+  local ver="$1" major src
+  ver="${ver:-}"
+  [[ -n "$ver" ]] || return 0
+  if already_built "$ver" && [[ "${FORCE:-0}" != 1 ]]; then
+    echo "Camera bandwidth helper is already built for ${ver}."
+    return 0
+  fi
+  if ! headers_ready "$ver"; then
+    echo "Kernel headers for ${ver} are not installed yet."
+    return 2
+  fi
+  if [[ ! -d "$(module_dir "$ver")" ]]; then
+    echo "Camera driver directory for ${ver} is not installed yet."
+    return 2
+  fi
+  major="$(kernel_major "$ver")"
+  [[ -n "$major" ]] || return 1
+  src="$(mktemp -d)"
+  echo "Building the camera bandwidth helper for ${ver}."
+  if ! fetch_sources "$ver" "$src"; then
+    rm -rf "$src"
+    echo "Could not download the camera driver sources."
+    return 1
+  fi
+  if ! apply_patch "$src"; then
+    rm -rf "$src"
+    echo "Camera driver patch did not apply."
+    return 1
+  fi
+  if ! make -C "/lib/modules/${ver}/build" M="$src" modules; then
+    rm -rf "$src"
+    echo "Camera driver build failed for ${ver}."
+    return 1
+  fi
+  if ! install_module "$ver" "${src}/uvcvideo.ko"; then
+    rm -rf "$src"
+    echo "Could not install the camera driver for ${ver}."
+    return 1
+  fi
+  rm -rf "$src"
+  install -d "$mark_dir"
+  printf '%s\n' "$major" >"${mark_dir}/${ver}"
+  if lsinitramfs "/boot/initrd.img-${ver}" 2>/dev/null | grep -q uvcvideo; then
+    update-initramfs -u -k "$ver" >/dev/null 2>&1 || true
+  fi
+  echo "Camera bandwidth helper installed for ${ver}."
+}
+
+board_user() {
+  ps -C autodarts -o user= 2>/dev/null | awk 'NR==1 { print $1 }'
+}
+
+stop_board() {
+  local user uid
+  user="$(board_user)"
+  [[ -n "$user" ]] || return 0
+  uid="$(id -u "$user")"
+  runuser -u "$user" -- env XDG_RUNTIME_DIR="/run/user/${uid}" \
+    systemctl --user stop autodarts.service >/dev/null 2>&1 || true
+  sleep 1
+}
+
+start_board() {
+  local user="${1:-dartsuser}" uid
+  id "$user" >/dev/null 2>&1 || return 0
+  uid="$(id -u "$user")"
+  runuser -u "$user" -- env XDG_RUNTIME_DIR="/run/user/${uid}" \
+    systemctl --user start autodarts.service >/dev/null 2>&1 || true
+}
+
+reload_running() {
+  local ver stopped=0 user=""
+  ver="$(running_kernel)"
+  user="$(board_user)"
+  if [[ -n "$user" ]]; then
+    stop_board
+    stopped=1
+  fi
+  if ! modprobe -r uvcvideo; then
+    echo "The camera driver is busy. The patched driver loads on the next reboot."
+    [[ "$stopped" -eq 1 ]] && start_board "$user"
+    return 0
+  fi
+  if ! modprobe uvcvideo; then
+    echo "The patched camera driver did not load. Restoring the Debian driver."
+    restore_module "$ver" || true
+    rm -f "${mark_dir}/${ver}"
+    modprobe uvcvideo || true
+    [[ "$stopped" -eq 1 ]] && start_board "$user"
+    return 1
+  fi
+  [[ "$stopped" -eq 1 ]] && start_board "$user"
+  echo "Patched camera driver is loaded."
+}
+
+case "${1:-}" in
+  --apply)
+    FORCE=1
+    build_for "$(running_kernel)" || exit 1
+    reload_running
+    ;;
+  "" | --pending)
+    exit 0
+    ;;
+  *)
+    if [[ "$1" == "$(running_kernel)" ]]; then
+      echo "Leaving the running kernel ${1} untouched."
+      exit 0
+    fi
+    status=0
+    build_for "$1" || status=$?
+    if [[ "$status" -eq 1 ]]; then
+      echo "Camera bandwidth helper was not built for ${1}. The Debian driver stays."
+    fi
+    exit 0
+    ;;
+esac

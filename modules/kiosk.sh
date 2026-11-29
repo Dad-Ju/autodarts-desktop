@@ -8,6 +8,7 @@ install_packages() {
   packages=(
     curl
     ca-certificates
+    unzip
     git
     python3
     sudo
@@ -20,20 +21,28 @@ install_packages() {
     xterm
     dbus-x11
     fonts-dejavu-core
+    fonts-noto-color-emoji
     network-manager
     pipewire
     pipewire-pulse
     wireplumber
+    tint2
+    network-manager-gnome
+    alsa-utils
+    volumeicon-alsa
+    blueman
+    xfce4-terminal
+    zenity
+    xinput
+    libfontconfig1
+    libice6
+    libsm6
+    wmctrl
+    gnupg
+    plymouth
+    logrotate
+    nftables
   )
-  if package_available conky-all; then
-    packages+=(conky-all)
-  elif package_available conky-std; then
-    packages+=(conky-std)
-  elif package_available conky; then
-    packages+=(conky)
-  else
-    die "No Conky package is available."
-  fi
   if package_available xserver-xorg-legacy; then
     packages+=(xserver-xorg-legacy)
   fi
@@ -55,6 +64,31 @@ install_packages() {
     die "Neither the chromium nor the chromium-browser package is available."
   fi
   apt_install "${packages[@]}"
+  prefer_pipewire
+}
+
+# Blueman recommends the PulseAudio daemon. That fights pipewire-pulse, so the
+# volume icon and Bluetooth audio misbehave. PipeWire stays, and provides the
+# PulseAudio socket. Bluetooth audio needs the PipeWire SPA plugin.
+prefer_pipewire() {
+  if package_available libspa-0.2-bluetooth; then
+    apt_install libspa-0.2-bluetooth
+  else
+    warn "PipeWire Bluetooth support is not available."
+  fi
+  if dpkg -s pulseaudio >/dev/null 2>&1; then
+    log "Removing the PulseAudio daemon so PipeWire can own audio"
+    DEBIAN_FRONTEND=noninteractive apt-get purge -y \
+      pulseaudio pulseaudio-module-bluetooth pulseaudio-utils || warn "PulseAudio could not be removed."
+  fi
+  systemctl enable bluetooth.service >/dev/null 2>&1 || true
+  systemctl start bluetooth.service >/dev/null 2>&1 || true
+  local unit
+  for unit in pipewire.socket pipewire-pulse.socket wireplumber.service; do
+    if [[ -f "/usr/lib/systemd/user/${unit}" || -f "/lib/systemd/user/${unit}" ]]; then
+      systemctl --global enable "$unit" >/dev/null 2>&1 || true
+    fi
+  done
 }
 
 install_kiosk_session() {
@@ -98,7 +132,17 @@ EOF
   install -d -o "$KIOSK_USER" -g "$(kiosk_group)" \
     "${home}/.config/openbox" \
     "${home}/.config/pcmanfm/default" \
+    "${home}/.config/autostart" \
     "${home}/Desktop"
+  # Openbox also launches XDG autostart. A second PipeWire leaves the tray empty.
+  local hidden
+  for hidden in pipewire pipewire-pulse wireplumber pulseaudio; do
+    cat >"${home}/.config/autostart/${hidden}.desktop" <<'EOF'
+[Desktop Entry]
+Hidden=true
+EOF
+    chown "$KIOSK_USER:$(kiosk_group)" "${home}/.config/autostart/${hidden}.desktop"
+  done
 
   install -m 0755 -o "$KIOSK_USER" -g "$(kiosk_group)" \
     "${ROOT}/share/xinitrc" "${home}/.xinitrc"
@@ -138,5 +182,72 @@ EOF
   upsert_block "${home}/.profile" "$begin" "$end" "$snippet" "$KIOSK_USER"
   if [[ -f "${home}/.bash_profile" ]]; then
     upsert_block "${home}/.bash_profile" "$begin" "$end" "$snippet" "$KIOSK_USER"
+  fi
+}
+
+# The machine is usually off, so cleanup runs at boot instead of on a weekly timer.
+install_maintenance() {
+  install -m 0755 "${ROOT}/bin/autodarts-maintain" /usr/local/sbin/autodarts-maintain
+  install -d /etc/systemd/journald.conf.d /etc/systemd/coredump.conf.d
+  install -m 0644 "${ROOT}/share/journald-autodarts.conf" /etc/systemd/journald.conf.d/autodarts.conf
+  install -m 0644 "${ROOT}/share/coredump-autodarts.conf" /etc/systemd/coredump.conf.d/autodarts.conf
+  install -m 0644 "${ROOT}/share/logrotate-autodarts" /etc/logrotate.d/autodarts
+  install -m 0644 "${ROOT}/share/autodarts-maintain.service" /etc/systemd/system/autodarts-maintain.service
+  systemctl daemon-reload
+  systemctl enable autodarts-maintain.service >/dev/null 2>&1 || warn "Boot cleanup was not enabled."
+  systemctl restart systemd-journald >/dev/null 2>&1 || true
+}
+
+# GRUB waits 2 seconds. One downloaded wallpaper is the boot splash.
+# The adapter and the desktop come up on the reboot after setup.
+install_boot_presentation() {
+  local src theme
+  src=""
+  if [[ -f /usr/local/share/autodarts-runner/wallpapers/winmau-autodarts-wallpaper-07-dartboard-lines-landscape.png ]]; then
+    src=/usr/local/share/autodarts-runner/wallpapers/winmau-autodarts-wallpaper-07-dartboard-lines-landscape.png
+  else
+    src="$(find /usr/local/share/autodarts-runner/wallpapers -name '*-landscape.png' -print -quit 2>/dev/null || true)"
+  fi
+
+  install -d /etc/default/grub.d
+  if [[ -n "$src" && -f "$src" ]] && command -v plymouth-set-default-theme >/dev/null 2>&1; then
+    theme=/usr/share/plymouth/themes/autodarts
+    install -d "$theme"
+    install -m 0644 "$src" "${theme}/splash.png"
+    cat >"${theme}/autodarts.plymouth" <<'EOF'
+[Plymouth Theme]
+Name=Autodarts
+Description=Autodarts wallpaper
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/autodarts
+ScriptFile=/usr/share/plymouth/themes/autodarts/autodarts.script
+EOF
+    cat >"${theme}/autodarts.script" <<'EOF'
+wallpaper_image = Image("splash.png");
+screen_width = Window.GetWidth();
+screen_height = Window.GetHeight();
+resized = wallpaper_image.Scale(screen_width, screen_height);
+sprite = Sprite(resized);
+sprite.SetZ(-100);
+EOF
+    cat >/etc/default/grub.d/autodarts.cfg <<'EOF'
+GRUB_TIMEOUT=2
+GRUB_TIMEOUT_STYLE=menu
+GRUB_CMDLINE_LINUX_DEFAULT="quiet splash"
+EOF
+    if ! plymouth-set-default-theme -R autodarts; then
+      warn "The wallpaper splash was not installed. Boot continues without it."
+    fi
+  else
+    cat >/etc/default/grub.d/autodarts.cfg <<'EOF'
+GRUB_TIMEOUT=2
+GRUB_TIMEOUT_STYLE=menu
+EOF
+    warn "No wallpaper was available for the boot splash."
+  fi
+  if command -v update-grub >/dev/null 2>&1; then
+    update-grub || warn "GRUB was not updated."
   fi
 }

@@ -1,0 +1,20 @@
+[Unit]
+Description=Install the Autodarts kiosk on first boot
+After=systemd-user-sessions.service getty.target
+# No Conflicts= with getty@tty1. The two conditions already keep them apart,
+# and a conflict drops the login from the next boot even after this service is skipped.
+ConditionPathExists=!/var/lib/autodarts-iso-setup.done
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/autodarts-firstboot
+StandardInput=tty
+StandardOutput=tty
+StandardError=tty
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+TimeoutStartSec=infinity
+
+[Install]
+WantedBy=multi-user.target

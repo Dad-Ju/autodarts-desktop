@@ -1,0 +1,142 @@
+#!/bin/bash
+# Update apt packages, then the board when a newer release is on disk afterwards.
+set -u
+
+if [[ "$(id -u)" -ne 0 ]]; then
+  exec sudo -n -- "$0" "$@"
+fi
+
+ENV_FILE=/etc/autodarts-runner.env
+KIOSK_USER=""
+if [[ -f "$ENV_FILE" ]]; then
+  line="$(grep -E '^KIOSK_USER=' "$ENV_FILE" | tail -n 1 || true)"
+  KIOSK_USER="${line#KIOSK_USER=}"
+  KIOSK_USER="${KIOSK_USER#\'}"
+  KIOSK_USER="${KIOSK_USER%\'}"
+  KIOSK_USER="${KIOSK_USER#\"}"
+  KIOSK_USER="${KIOSK_USER%\"}"
+fi
+
+finish() {
+  echo
+  echo "Update finished. You can close this window."
+}
+
+board_snapshot() {
+  local home="$1"
+  {
+    if [[ -f "${home}/.local/bin/autodarts" ]]; then
+      sha256sum "${home}/.local/bin/autodarts"
+    fi
+    find "${home}/.local/share/autodarts" -type f \
+      \( -name 'autodarts' -o -name 'VERSION' -o -name 'version' -o -name 'version.txt' \) \
+      -print0 2>/dev/null | sort -z | xargs -0 sha256sum 2>/dev/null
+  } | sha256sum | awk '{print $1}'
+}
+
+board_version() {
+  local home="$1"
+  local bin="${home}/.local/bin/autodarts"
+  local out=""
+  if [[ -x "$bin" ]]; then
+    out="$(runuser -u "$KIOSK_USER" -- timeout 5 "$bin" --version 2>/dev/null | head -n 1 || true)"
+    if [[ ! "$out" =~ [0-9] ]]; then
+      out=""
+    fi
+  fi
+  if [[ -z "$out" ]]; then
+    out="$(curl -fsS --max-time 2 http://127.0.0.1:3180/api/version 2>/dev/null || true)"
+    out="${out//$'\n'/ }"
+  fi
+  if [[ -z "$out" ]]; then
+    out="unknown"
+  fi
+  printf '%s\n' "$out"
+}
+
+restart_board() {
+  local uid
+  uid="$(id -u "$KIOSK_USER")"
+  systemctl start "user@${uid}.service" || true
+  runuser -u "$KIOSK_USER" -- env \
+    XDG_RUNTIME_DIR="/run/user/${uid}" \
+    DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/${uid}/bus" \
+    systemctl --user restart autodarts.service
+}
+
+failed=0
+
+echo "Updating package lists..."
+if ! apt-get update; then
+  echo "Package list update failed."
+  failed=1
+fi
+
+echo
+echo "Installing package updates..."
+if ! DEBIAN_FRONTEND=noninteractive apt-get \
+  -o Dpkg::Options::=--force-confdef \
+  -o Dpkg::Options::=--force-confold \
+  upgrade -y; then
+  echo "Package upgrade failed."
+  failed=1
+fi
+
+echo
+echo "Removing cached packages and unused packages..."
+apt-get clean || true
+if ! DEBIAN_FRONTEND=noninteractive apt-get autoremove -y; then
+  echo "Unused packages could not be removed."
+  failed=1
+fi
+
+if [[ -x /usr/local/sbin/autodarts-aic8800-dkms ]]; then
+  echo
+  echo "Checking the Wi-Fi driver for any new kernel..."
+  if ! /usr/local/sbin/autodarts-aic8800-dkms --pending; then
+    echo "The running kernel still has its Wi-Fi driver. The new kernel was not selected for the next boot."
+    failed=1
+  fi
+fi
+
+echo
+if [[ -z "$KIOSK_USER" ]] || ! id "$KIOSK_USER" >/dev/null 2>&1; then
+  echo "No kiosk user is configured, so the board was left as it is."
+  finish
+  exit "$failed"
+fi
+
+home="$(getent passwd "$KIOSK_USER" | cut -d: -f6)"
+bin="${home}/.local/bin/autodarts"
+if [[ ! -x "$bin" ]]; then
+  echo "The board program is not installed, so there is nothing to update."
+  finish
+  exit "$failed"
+fi
+
+before_version="$(board_version "$home")"
+before_files="$(board_snapshot "$home")"
+echo "Board is ${before_version}. Checking for a newer release..."
+if ! runuser -u "$KIOSK_USER" -- "$bin" update; then
+  echo "Board update failed. The installed release is unchanged."
+  failed=1
+  finish
+  exit "$failed"
+fi
+
+after_version="$(board_version "$home")"
+after_files="$(board_snapshot "$home")"
+if [[ "$before_files" == "$after_files" ]]; then
+  echo "Board is already current (${before_version})."
+  finish
+  exit "$failed"
+fi
+
+echo "Board updated (${before_version} -> ${after_version}). Restarting it..."
+if ! restart_board; then
+  echo "The new board release is installed, but the service did not restart."
+  failed=1
+fi
+
+finish
+exit "$failed"

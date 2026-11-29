@@ -1,0 +1,46 @@
+#!/bin/bash
+# Tint2 executor. First line is an icon path, second line is the label.
+# Stopped is red, calibrating is purple, anything live is green.
+set -u
+
+icon_dir=/usr/local/share/autodarts-runner
+red="${icon_dir}/board-stopped.png"
+purple="${icon_dir}/board-calibrating.png"
+green="${icon_dir}/board-running.png"
+
+show() {
+  printf '%s\n%s\n' "$1" "$2"
+  exit 0
+}
+
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+if [[ -S "${XDG_RUNTIME_DIR}/bus" ]]; then
+  export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=${XDG_RUNTIME_DIR}/bus}"
+fi
+
+if ! systemctl --user is-active --quiet autodarts.service 2>/dev/null; then
+  show "$red" "Stopped"
+fi
+
+json="$(curl -fsS --max-time 2 http://127.0.0.1:3180/api/state 2>/dev/null || true)"
+if [[ -z "$json" ]]; then
+  show "$red" "Stopped"
+fi
+
+parsed="$(printf '%s' "$json" | python3 -c '
+import json, sys
+try:
+    data = json.load(sys.stdin)
+except Exception:
+    print("stopped")
+    raise SystemExit(0)
+status = str(data.get("status") or "")
+event = str(data.get("event") or "")
+print((status + " " + event).lower())
+')"
+
+case "$parsed" in
+  *calibrat*) show "$purple" "Calibrating" ;;
+  *stop*|*offline*|*error*|*fail*) show "$red" "Stopped" ;;
+  *) show "$green" "Running" ;;
+esac

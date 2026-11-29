@@ -1,0 +1,14 @@
+/var/log/autodarts-firstboot.log
+/var/log/autodarts-maintain.log
+/var/log/aic8800-install.log
+/var/log/anydesk.trace
+/var/log/anydesk.log {
+    weekly
+    rotate 4
+    maxsize 20M
+    missingok
+    notifempty
+    compress
+    delaycompress
+    copytruncate
+}

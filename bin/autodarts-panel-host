@@ -1,0 +1,14 @@
+#!/bin/bash
+# Tint2 executor: short hostname and the address friends use to reach the machine.
+set -u
+
+name="$(hostname -s 2>/dev/null || hostname 2>/dev/null || printf 'host')"
+address="$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{
+  for (i = 1; i <= NF; i++) if ($i == "src") { print $(i + 1); exit }
+}')"
+if [[ -z "$address" ]]; then
+  address="$(hostname -I 2>/dev/null | awk '{print $1}')"
+fi
+[[ -n "$address" ]] || address="no address"
+printf '%s  %s\n' "$name" "$address"
+exit 0

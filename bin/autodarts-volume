@@ -1,0 +1,54 @@
+#!/bin/sh
+# Volume slider for the analog jack. HDMI is skipped because a DVI cable has no sound.
+set -u
+
+confdir="${XDG_CONFIG_HOME:-$HOME/.config}/volumeicon"
+conf="$confdir/volumeicon"
+card="default"
+
+for id in /proc/asound/card[0-9]*; do
+  [ -e "$id" ] || continue
+  name="$(cat "$id/id" 2>/dev/null || true)"
+  case "$name" in
+    *HDMI*|*hdmi*) continue ;;
+  esac
+  num="${id##*/card}"
+  if command -v amixer >/dev/null 2>&1 && amixer -c "$num" scontrols 2>/dev/null | grep -q "'Master'"; then
+    card="hw:${num}"
+    break
+  fi
+done
+
+mkdir -p "$confdir"
+if [ ! -f "$conf" ]; then
+  cat >"$conf" <<EOF
+[Alsa]
+card=${card}
+channel=Master
+logarithmic=false
+
+[Notification]
+show_notification=false
+notification_type=0
+
+[StatusIcon]
+stepsize=5
+onclick=popup
+theme=Default
+use_panel_specific_icons=false
+lmb_slider=true
+mmb_mute=true
+use_horizontal_slider=false
+show_sound_level=false
+use_transparent_background=false
+
+[Hotkeys]
+up_enabled=false
+down_enabled=false
+mute_enabled=false
+EOF
+else
+  sed -i "s/^card=.*/card=${card}/" "$conf"
+fi
+
+exec volumeicon

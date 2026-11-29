@@ -25,6 +25,7 @@ sync_tree() {
       fi
     fi
   fi
+  chown -R root:root "$INSTALL_ROOT"
   chmod 0755 "${INSTALL_ROOT}/setup.sh" "${INSTALL_ROOT}/bin/"*
   chmod 0755 "$INSTALL_ROOT" "${INSTALL_ROOT}/bin" "${INSTALL_ROOT}/modules" "${INSTALL_ROOT}/share"
   chmod -R a+rX "$INSTALL_ROOT"

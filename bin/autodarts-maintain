@@ -1,0 +1,35 @@
+#!/bin/bash
+# Boot cleanup for a machine that is only on while someone is playing.
+# Leaves sign-in, board calibration, and the Chromium profile in place.
+set -u
+
+echo "=== $(date -Is) autodarts maintain ==="
+
+if command -v journalctl >/dev/null 2>&1; then
+  journalctl --vacuum-size=100M || true
+fi
+
+apt-get clean || true
+
+if command -v systemd-tmpfiles >/dev/null 2>&1; then
+  systemd-tmpfiles --clean || true
+fi
+
+rm -rf /var/lib/systemd/coredump/* /var/crash/* 2>/dev/null || true
+
+cache_limit=209715200
+shopt -s nullglob
+for home in /home/*; do
+  profile="${home}/.config/autodarts-kiosk-chromium"
+  [[ -d "$profile" ]] || continue
+  while IFS= read -r dir; do
+    [[ -d "$dir" ]] || continue
+    bytes="$(du -sb "$dir" 2>/dev/null | awk '{print $1}')"
+    [[ "${bytes:-0}" =~ ^[0-9]+$ ]] || continue
+    if [[ "$bytes" -gt "$cache_limit" ]]; then
+      echo "Clearing ${dir} (${bytes} bytes)"
+      find "$dir" -mindepth 1 -delete || true
+    fi
+  done < <(find "$profile" -type d \( -name Cache -o -name 'Code Cache' -o -name GPUCache -o -name 'Media Cache' \) 2>/dev/null)
+done
+shopt -u nullglob

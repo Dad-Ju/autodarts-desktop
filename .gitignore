@@ -1,2 +1,8 @@
 /etc/
 *.local.env
+iso/cache/
+iso/work/
+iso/out/
+*~
+.*.swp
+.DS_Store

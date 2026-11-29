@@ -1,0 +1,172 @@
+#!/bin/bash
+# Start Darts-Hub on the profile it creates by default.
+# The first-run assistant stays closed. It can still be opened from the menu inside the app.
+# Once the board has an id, darts-caller gets that id and a media folder.
+set -u
+
+home="${HOME:-}"
+if [[ -z "$home" || ! -x "${home}/darts-hub/darts-hub" ]]; then
+  home="$(getent passwd "${USER:-dartsuser}" | cut -d: -f6)"
+fi
+hub="${home}/darts-hub"
+bin="${hub}/darts-hub"
+[[ -x "$bin" ]] || exit 1
+
+apply_caller() {
+  python3 - "$home" "$hub" <<'PY'
+import json
+import re
+import sys
+from pathlib import Path
+
+home = Path(sys.argv[1])
+hub = Path(sys.argv[2])
+apps_path = hub / "apps-downloadable.json"
+config_path = home / ".config/autodarts/config.toml"
+marker_path = home / ".config/autodarts/darts-caller-autoconfig.json"
+media = home / "autodarts" / "darts-caller-speaker"
+
+def field(text, key):
+    match = re.search(
+        r"""(?m)^\s*""" + key + r"""\s*=\s*(?:"([^"]*)"|'([^']*)'|(\S+))""",
+        text,
+    )
+    if not match:
+        return ""
+    return next(part for part in match.groups() if part is not None).strip()
+
+board_id = ""
+if config_path.is_file():
+    board_id = field(config_path.read_text(encoding="utf-8", errors="replace"), "board_id")
+    if any(ch.isspace() for ch in board_id):
+        board_id = ""
+
+marker = {}
+if marker_path.is_file():
+    try:
+        loaded = json.loads(marker_path.read_text())
+        if isinstance(loaded, dict):
+            marker = loaded
+    except json.JSONDecodeError:
+        marker = {}
+
+if not apps_path.is_file():
+    print("waiting")
+    raise SystemExit(0)
+
+try:
+    apps = json.loads(apps_path.read_text())
+except json.JSONDecodeError:
+    print("waiting")
+    raise SystemExit(0)
+if not isinstance(apps, list):
+    print("waiting")
+    raise SystemExit(0)
+
+caller = next((app for app in apps if isinstance(app, dict) and app.get("Name") == "darts-caller"), None)
+arguments = ((caller or {}).get("Configuration") or {}).get("Arguments")
+if not isinstance(arguments, list):
+    print("waiting")
+    raise SystemExit(0)
+
+def argument(name):
+    for item in arguments:
+        if isinstance(item, dict) and item.get("Name") == name:
+            return item
+    return None
+
+def current(item):
+    if item is None:
+        return ""
+    value = item.get("Value")
+    return value.strip() if isinstance(value, str) else ""
+
+def fill(item, value, previous):
+    if item is None or not value:
+        return False
+    now = current(item)
+    if now and now != previous:
+        return False
+    if now == value:
+        return False
+    item["Value"] = value
+    return True
+
+changed = False
+media.mkdir(parents=True, exist_ok=True)
+if fill(argument("M"), str(media), str(marker.get("media") or "")):
+    marker["media"] = str(media)
+    changed = True
+if fill(argument("B"), board_id, str(marker.get("board_id") or "")):
+    marker["board_id"] = board_id
+    changed = True
+
+if changed:
+    apps_path.write_text(json.dumps(apps, indent=2) + "\n")
+    marker_path.parent.mkdir(parents=True, exist_ok=True)
+    marker_path.write_text(json.dumps(marker, indent=2) + "\n")
+
+if not current(argument("B")) and not board_id:
+    print("waiting")
+elif changed and current(argument("B")):
+    print("changed")
+else:
+    print("ready")
+PY
+}
+
+if [[ "${1:-}" == "--watch" ]]; then
+  mkdir -p "${home}/.cache"
+  exec 9>"${home}/.cache/autodarts-caller-watch.lock"
+  flock -n 9 || exit 0
+  while true; do
+    state="$(apply_caller || echo waiting)"
+    if [[ "$state" == "changed" ]]; then
+      if pgrep -u "${USER:-dartsuser}" -f "${bin}" >/dev/null 2>&1; then
+        pkill -u "${USER:-dartsuser}" -f "${bin}" >/dev/null 2>&1 || true
+        sleep 0.5
+        setsid -f "$0" </dev/null >/dev/null 2>&1 || true
+      fi
+      exit 0
+    fi
+    if [[ "$state" == "ready" ]]; then
+      exit 0
+    fi
+    sleep 5
+  done
+fi
+
+python3 - "${hub}/config.json" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+settings = {}
+if path.exists():
+    try:
+        settings = json.loads(path.read_text())
+    except json.JSONDecodeError:
+        settings = {}
+if not isinstance(settings, dict):
+    settings = {}
+settings.setdefault("StartProfileOnStart", False)
+settings.setdefault("NewSettingsMode", True)
+settings.setdefault("ShowRobbel3DSetup", True)
+settings.setdefault("SplashCountdownSeconds", 1)
+settings.setdefault("WledOnCloseDevices", [])
+settings.setdefault("WledOnStartDevices", [])
+settings["WizardCompleted"] = True
+path.write_text(json.dumps(settings, indent=2) + "\n")
+PY
+
+state="$(apply_caller || echo waiting)"
+if [[ "$state" == "waiting" ]]; then
+  setsid -f "$0" --watch </dev/null >/dev/null 2>&1 || true
+fi
+
+extract="${home}/.cache/darts-hub-extract"
+mkdir -p "$extract"
+export DOTNET_BUNDLE_EXTRACT_BASE_DIR="$extract"
+cd "$hub"
+exec "$bin"

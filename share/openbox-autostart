@@ -1,6 +1,27 @@
 #!/bin/sh
+if command -v plymouth >/dev/null 2>&1; then
+  plymouth quit >/dev/null 2>&1 || true
+fi
+if [ -x /usr/local/bin/autodarts-display ]; then
+  /usr/local/bin/autodarts-display --apply
+fi
 pcmanfm --desktop &
-if [ -f "$HOME/.config/conky/autodarts.conf" ]; then
-  (sleep 1; conky -c "$HOME/.config/conky/autodarts.conf") &
+if [ -x /usr/local/bin/autodarts-wallpaper ]; then
+  (sleep 2; /usr/local/bin/autodarts-wallpaper) &
+fi
+if [ -f "$HOME/.config/tint2/tint2rc" ]; then
+  tint2 -c "$HOME/.config/tint2/tint2rc" &
+fi
+if command -v nm-applet >/dev/null 2>&1; then
+  nm-applet &
+fi
+if [ -x /usr/local/bin/autodarts-volume ]; then
+  /usr/local/bin/autodarts-volume &
+fi
+if command -v blueman-applet >/dev/null 2>&1; then
+  blueman-applet &
+fi
+if [ -x /usr/local/bin/autodarts-anydesk ]; then
+  /usr/local/bin/autodarts-anydesk &
 fi
 /usr/local/bin/autodarts-chrome &

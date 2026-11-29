@@ -11,18 +11,38 @@
         <command>/usr/local/bin/autodarts-chrome --url http://127.0.0.1:3180</command>
       </action>
     </item>
-    <item label="Restart Chrome">
+    <item label="Darts-Hub">
+      <action name="Execute">
+        <command>/usr/local/bin/autodarts-darts-hub</command>
+      </action>
+    </item>
+    <item label="Terminal">
+      <action name="Execute">
+        <command>/usr/bin/xfce4-terminal</command>
+      </action>
+    </item>
+    <item label="AnyDesk">
+      <action name="Execute">
+        <command>/usr/bin/anydesk</command>
+      </action>
+    </item>
+    <item label="Update">
+      <action name="Execute">
+        <command>/usr/bin/xfce4-terminal --hold -e /usr/local/bin/autodarts-update</command>
+      </action>
+    </item>
+    <item label="Display">
+      <action name="Execute">
+        <command>/usr/local/bin/autodarts-display</command>
+      </action>
+    </item>
+    <item label="Chrome Restart">
       <action name="Execute">
         <command>/usr/local/bin/autodarts-chrome --restart</command>
       </action>
     </item>
-    <item label="Network">
-      <action name="Execute">
-        <command>/usr/local/bin/autodarts-network</command>
-      </action>
-    </item>
     <separator/>
-    <item label="Reboot">
+    <item label="Restart">
       <action name="Execute">
         <command>/usr/local/bin/autodarts-power reboot</command>
       </action>

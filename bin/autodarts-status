@@ -1,5 +1,5 @@
 #!/bin/bash
-# Printed by Conky. Always exits 0 so a missing sensor does not blank the desktop.
+# Older text readout. The bottom bar replaced it. Always exits 0.
 set -u
 
 hostname_value="$(hostname 2>/dev/null || printf 'unknown')"

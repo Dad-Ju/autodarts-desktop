@@ -1,0 +1,13 @@
+[Unit]
+Description=Trim logs, caches, and temporary files
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/autodarts-maintain
+StandardOutput=append:/var/log/autodarts-maintain.log
+StandardError=append:/var/log/autodarts-maintain.log
+TimeoutStartSec=180
+
+[Install]
+WantedBy=multi-user.target

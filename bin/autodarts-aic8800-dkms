@@ -1,0 +1,118 @@
+#!/bin/bash
+# Build the AX900 driver for one kernel that is not running.
+# A kernel update calls this with the new version. The running kernel is
+# left alone, so Wi-Fi stays up while packages are installed.
+set -u
+
+module=aic8800
+version=1.0.0
+pin=/etc/default/grub.d/autodarts-kernel.cfg
+
+running_kernel() {
+  uname -r
+}
+
+module_built() {
+  local ver="$1"
+  find "/lib/modules/${ver}" -name 'aic8800_fdrv.ko*' -print -quit 2>/dev/null | grep -q .
+}
+
+headers_ready() {
+  local ver="$1"
+  [[ -d "/lib/modules/${ver}/build" || -d "/usr/src/linux-headers-${ver}" ]]
+}
+
+newest_kernel() {
+  find /boot -maxdepth 1 -name 'vmlinuz-*' -printf '%f\n' 2>/dev/null \
+    | sed 's/^vmlinuz-//' | sort -V | tail -n 1
+}
+
+driver_registered() {
+  dkms status "${module}/${version}" 2>/dev/null | grep -q .
+}
+
+pin_running_kernel() {
+  local ver cfg sub id
+  ver="$(running_kernel)"
+  cfg=/boot/grub/grub.cfg
+  [[ -f "$cfg" ]] || return 0
+  sub="$(grep -oE 'gnulinux-advanced-[A-Za-z0-9-]+' "$cfg" | head -n 1)"
+  id="$(grep -oE "gnulinux-${ver}-advanced-[A-Za-z0-9-]+" "$cfg" | head -n 1)"
+  [[ -n "$sub" && -n "$id" ]] || return 0
+  install -d /etc/default/grub.d
+  printf 'GRUB_DEFAULT="%s>%s"\n' "$sub" "$id" >"$pin"
+  update-grub >/dev/null 2>&1 || true
+  echo "Wi-Fi driver was not built for the new kernel. Boot stays on ${ver}."
+}
+
+clear_pin_if_newest_ready() {
+  local newest
+  newest="$(newest_kernel)"
+  [[ -n "$newest" ]] || return 0
+  module_built "$newest" || return 0
+  [[ -f "$pin" ]] || return 0
+  rm -f "$pin"
+  update-grub >/dev/null 2>&1 || true
+}
+
+build_for() {
+  local ver="$1"
+  if [[ -z "$ver" ]]; then
+    return 0
+  fi
+  if [[ "$ver" == "$(running_kernel)" ]]; then
+    echo "Leaving the running kernel ${ver} untouched."
+    return 0
+  fi
+  if ! driver_registered; then
+    echo "AX900 driver is not registered with DKMS."
+    return 0
+  fi
+  if module_built "$ver"; then
+    echo "AX900 driver is already built for ${ver}."
+    clear_pin_if_newest_ready
+    return 0
+  fi
+  if ! headers_ready "$ver"; then
+    echo "Kernel headers for ${ver} are not installed yet."
+    return 0
+  fi
+  echo "Building the AX900 driver for ${ver}."
+  if dkms install -m "$module" -v "$version" -k "$ver"; then
+    clear_pin_if_newest_ready
+    return 0
+  fi
+  echo "AX900 driver failed for ${ver}."
+  pin_running_kernel
+  return 1
+}
+
+build_pending() {
+  local ver newest failed=0
+  shopt -s nullglob
+  for ver in /lib/modules/*; do
+    ver="$(basename "$ver")"
+    [[ -e "/boot/vmlinuz-${ver}" ]] || continue
+    build_for "$ver" || failed=1
+  done
+  shopt -u nullglob
+  newest="$(newest_kernel)"
+  if [[ -n "$newest" && "$newest" != "$(running_kernel)" ]] && ! module_built "$newest"; then
+    echo "AX900 driver is missing for ${newest}."
+    pin_running_kernel
+    return 1
+  fi
+  return "$failed"
+}
+
+case "${1:-}" in
+  --pending)
+    build_pending
+    ;;
+  "")
+    exit 0
+    ;;
+  *)
+    build_for "$1"
+    ;;
+esac

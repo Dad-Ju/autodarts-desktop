@@ -38,8 +38,12 @@ source "${ROOT}/modules/desktop.sh"
 source "${ROOT}/modules/status.sh"
 # shellcheck source=modules/network.sh
 source "${ROOT}/modules/network.sh"
+# shellcheck source=modules/wifi.sh
+source "${ROOT}/modules/wifi.sh"
 # shellcheck source=modules/plugins.sh
 source "${ROOT}/modules/plugins.sh"
+# shellcheck source=modules/harden.sh
+source "${ROOT}/modules/harden.sh"
 
 usage() {
   cat <<'EOF'
@@ -53,7 +57,7 @@ Options for setup:
   --repo-url URL         Git clone URL used by boot to git pull
   --play-url URL         Page Chromium opens (default https://play.autodarts.com)
   --beta                 Install the Autodarts beta track
-  --uvc                  Also install the optional camera bandwidth helper
+  --uvc                  Accepted for older commands. The camera helper is installed anyway
   --darts-hub            Also install Darts-Hub (Autodarts extension manager)
   -h, --help             Show this help
 
@@ -123,6 +127,8 @@ setup_main() {
   fi
   log "Installing packages"
   install_packages
+  log "Installing USB Wi-Fi support"
+  install_usb_wifi
   log "Installing the Autodarts board for ${KIOSK_USER}"
   install_board
   log "Installing the kiosk session"
@@ -133,10 +139,18 @@ setup_main() {
   install_desktop
   log "Installing the status readout"
   install_status
+  log "Installing the boot splash"
+  install_boot_presentation
   log "Installing network setup"
   install_network
   log "Installing the boot service"
   install_boot_service
+  log "Installing log rotation and disk cleanup"
+  install_maintenance
+  log "Installing the firewall"
+  install_hardening
+  log "Installing the camera bandwidth helper"
+  install_uvc_helper
   install_optional_plugins
   print_next_steps
 }
@@ -149,19 +163,21 @@ print_next_steps() {
 Installed for ${KIOSK_USER}.
 Reboot when you want the kiosk: sudo reboot
 
-Sign in and calibrate the board once. Version 2 has no browser page for that.
-Either use the Board icon after reboot, or from SSH:
+After reboot, Chrome opens the local board page until the board is signed in and connected, then switches to the play site.
+The terminal setup screen is also available:
 
   sudo systemctl stop user@$(id -u "$KIOSK_USER") 2>/dev/null || true
   sudo -u ${KIOSK_USER} -- ${home}/.local/bin/autodarts
 
-Then start it again:
+Then start the background service again:
 
   sudo -u ${KIOSK_USER} -- env XDG_RUNTIME_DIR=/run/user/$(id -u "$KIOSK_USER") systemctl --user start autodarts
 
 On the desktop, Alt+F4 or Ctrl+Alt+W closes Chrome.
 Ctrl+Alt+F2 is a text login if the screen needs a shell.
-Play, Board, Network, Restart Chrome, Reboot, and Shutdown are on the desktop.
+Play, Board, Tools, Chrome Restart, Restart, and Shutdown are on the desktop.
+The Tools folder has Terminal, AnyDesk, Update, and Display.
+Wi-Fi, volume, and Bluetooth are on the bottom bar.
 EOF
 }
 

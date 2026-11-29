@@ -1,0 +1,145 @@
+#!/bin/bash
+# Turn the monitor and keep that choice for the next login.
+set -u
+
+state="${XDG_CONFIG_HOME:-$HOME/.config}/autodarts/orientation"
+
+language() {
+  local lang="${LANG:-}"
+  if [[ -f /etc/default/locale ]]; then
+    lang="$(sed -n 's/^LANG=//p' /etc/default/locale | tail -n 1 | tr -d '"')"
+  fi
+  case "$lang" in
+    de_*) printf 'de' ;;
+    *) printf 'en' ;;
+  esac
+}
+
+connected_outputs() {
+  xrandr --query 2>/dev/null | awk '/ connected/{print $1}'
+}
+
+rotate_touch() {
+  local mode="$1"
+  local matrix line id
+  command -v xinput >/dev/null 2>&1 || return 0
+  case "$mode" in
+    left) matrix="0 -1 1 1 0 0 0 0 1" ;;
+    right) matrix="0 1 0 -1 0 1 0 0 1" ;;
+    inverted) matrix="-1 0 1 0 -1 1 0 0 1" ;;
+    *) matrix="1 0 0 0 1 0 0 0 1" ;;
+  esac
+  xinput list --short 2>/dev/null | while read -r line; do
+    case "$line" in
+      *[Tt]ouch*) ;;
+      *) continue ;;
+    esac
+    id="$(printf '%s\n' "$line" | sed -n 's/.*id=\([0-9][0-9]*\).*/\1/p')"
+    [[ -n "$id" ]] || continue
+    xinput set-prop "$id" "Coordinate Transformation Matrix" $matrix >/dev/null 2>&1 || true
+  done
+}
+
+refit_windows() {
+  if command -v wmctrl >/dev/null 2>&1; then
+    wmctrl -x -r 'chromium.Chromium' -b remove,maximized_vert,maximized_horz >/dev/null 2>&1 || true
+    wmctrl -x -r 'chromium.Chromium' -b add,maximized_vert,maximized_horz >/dev/null 2>&1 || true
+  fi
+  if pgrep -x tint2 >/dev/null 2>&1 && [[ -f "${HOME}/.config/tint2/tint2rc" ]]; then
+    pkill -x tint2 >/dev/null 2>&1 || true
+    sleep 0.2
+    tint2 -c "${HOME}/.config/tint2/tint2rc" >/dev/null 2>&1 &
+  fi
+}
+
+apply_mode() {
+  local mode="$1"
+  local out found=0
+  case "$mode" in
+    normal|left|right|inverted) ;;
+    *) return 1 ;;
+  esac
+  command -v xrandr >/dev/null 2>&1 || return 1
+  while read -r out; do
+    [[ -n "$out" ]] || continue
+    xrandr --output "$out" --rotate "$mode" || return 1
+    found=1
+  done < <(connected_outputs)
+  [[ "$found" == 1 ]] || return 1
+  rotate_touch "$mode"
+  refit_windows
+}
+
+save_mode() {
+  mkdir -p "$(dirname "$state")"
+  printf '%s\n' "$1" >"$state"
+}
+
+saved_mode() {
+  local mode="normal"
+  if [[ -r "$state" ]]; then
+    mode="$(head -n 1 "$state" | tr -d '[:space:]')"
+  fi
+  case "$mode" in
+    normal|left|right|inverted) printf '%s\n' "$mode" ;;
+    *) printf 'normal\n' ;;
+  esac
+}
+
+choose_mode() {
+  local lang title text current choice
+  lang="$(language)"
+  current="$(saved_mode)"
+  if [[ "$lang" == de ]]; then
+    title="Bildschirm"
+    text="Wie ist der Monitor gedreht?"
+    choice="$(zenity --list --radiolist \
+      --width=420 --height=280 \
+      --title="$title" --text="$text" \
+      --hide-header --print-column=2 \
+      --column="" --column="" --column="" \
+      "$([[ "$current" == normal ]] && printf TRUE || printf FALSE)" normal "Querformat" \
+      "$([[ "$current" == left ]] && printf TRUE || printf FALSE)" left "Hochformat links" \
+      "$([[ "$current" == right ]] && printf TRUE || printf FALSE)" right "Hochformat rechts" \
+      "$([[ "$current" == inverted ]] && printf TRUE || printf FALSE)" inverted "Kopfüber" \
+      2>/dev/null)" || return 0
+  else
+    title="Display"
+    text="Choose how the monitor is turned."
+    choice="$(zenity --list --radiolist \
+      --width=420 --height=280 \
+      --title="$title" --text="$text" \
+      --hide-header --print-column=2 \
+      --column="" --column="" --column="" \
+      "$([[ "$current" == normal ]] && printf TRUE || printf FALSE)" normal "Landscape" \
+      "$([[ "$current" == left ]] && printf TRUE || printf FALSE)" left "Portrait left" \
+      "$([[ "$current" == right ]] && printf TRUE || printf FALSE)" right "Portrait right" \
+      "$([[ "$current" == inverted ]] && printf TRUE || printf FALSE)" inverted "Upside down" \
+      2>/dev/null)" || return 0
+  fi
+  choice="${choice%%|*}"
+  [[ -n "$choice" ]] || return 0
+  if ! apply_mode "$choice"; then
+    if [[ "$lang" == de ]]; then
+      zenity --error --width=320 --text="Der Monitor konnte nicht gedreht werden." || true
+    else
+      zenity --error --width=320 --text="The monitor could not be turned." || true
+    fi
+    return 1
+  fi
+  save_mode "$choice"
+}
+
+case "${1:-}" in
+  --apply)
+    [[ -r "$state" ]] || exit 0
+    apply_mode "$(saved_mode)" || true
+    ;;
+  normal|left|right|inverted)
+    apply_mode "$1" && save_mode "$1"
+    ;;
+  *)
+    command -v zenity >/dev/null 2>&1 || exit 1
+    choose_mode
+    ;;
+esac

@@ -6,13 +6,6 @@ xsetroot -solid '#1c1c1c'
 if command -v unclutter >/dev/null 2>&1; then
   unclutter -idle 0.5 -root >/dev/null 2>&1 &
 fi
-if command -v pipewire >/dev/null 2>&1; then
-  pipewire >/dev/null 2>&1 &
-  if command -v wireplumber >/dev/null 2>&1; then
-    wireplumber >/dev/null 2>&1 &
-  fi
-  if command -v pipewire-pulse >/dev/null 2>&1; then
-    pipewire-pulse >/dev/null 2>&1 &
-  fi
-fi
+# PipeWire is the user session's audio server. Starting another copy here
+# leaves the volume icon with no server and no sink.
 exec openbox-session

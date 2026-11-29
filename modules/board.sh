@@ -5,7 +5,7 @@ HEADLESS_INSTALLER_URL="https://autodarts.sh/sh/install.sh"
 
 add_user_groups() {
   local group
-  for group in video render input audio plugdev tty; do
+  for group in video render input audio plugdev tty bluetooth; do
     if getent group "$group" >/dev/null; then
       usermod -aG "$group" "$KIOSK_USER"
     fi
@@ -121,9 +121,28 @@ install_board() {
     args+=(--beta)
   fi
 
-  run_as "$KIOSK_USER" bash -c \
-    'set -o pipefail; curl -fsSL "$1" | bash -s -- "${@:2}"' \
-    bash "$HEADLESS_INSTALLER_URL" "${args[@]}"
+  # autodarts.sh is behind Cloudflare. A 521 means the origin refused the
+  # connection. One attempt used to abort the whole first boot.
+  local installer attempt
+  installer="$(mktemp)"
+  chmod 0644 "$installer"
+  attempt=1
+  while [[ "$attempt" -le 6 ]]; do
+    if curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 --retry-max-time 90 \
+        --connect-timeout 20 --max-time 180 \
+        -o "$installer" "$HEADLESS_INSTALLER_URL" \
+      && run_as "$KIOSK_USER" bash "$installer" "${args[@]}"; then
+      break
+    fi
+    if [[ "$attempt" -eq 6 ]]; then
+      rm -f "$installer"
+      die "Could not download the Autodarts board from ${HEADLESS_INSTALLER_URL}. Reboot to retry."
+    fi
+    log "Autodarts download failed (attempt ${attempt}). Waiting, then trying again."
+    sleep $((attempt * 10))
+    attempt=$((attempt + 1))
+  done
+  rm -f "$installer"
 
   [[ -x "${home}/.local/bin/autodarts" ]] || die "The Autodarts installer finished without ${home}/.local/bin/autodarts"
 
