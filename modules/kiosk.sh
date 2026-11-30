@@ -9,6 +9,7 @@ install_packages() {
     ca-certificates
     unzip
     git
+    rsync
     python3
     python3-cryptography
     zip
@@ -33,7 +34,8 @@ install_packages() {
     volumeicon-alsa
     blueman
     xfce4-terminal
-    zenity
+    yad
+    mousepad
     xinput
     libfontconfig1
     libice6
@@ -93,23 +95,20 @@ prefer_pipewire() {
 }
 
 install_kiosk_session() {
-  local home begin end snippet dm
+  local home begin end snippet dm group unit_src unit_dst
   home="$(kiosk_home)"
+  group="$(kiosk_group)"
 
   for dm in lightdm gdm3 gdm greetd; do
     if systemctl list-unit-files "${dm}.service" >/dev/null 2>&1; then
       systemctl disable --now "${dm}.service" >/dev/null 2>&1 || true
     fi
   done
-  systemctl set-default multi-user.target
 
-  install -d /etc/systemd/system/getty@tty1.service.d
-  cat >/etc/systemd/system/getty@tty1.service.d/autologin.conf <<EOF
-[Service]
-ExecStart=
-ExecStart=-$(command -v agetty) --autologin ${KIOSK_USER} --noclear %I \$TERM
-EOF
-  systemctl daemon-reload
+  # Drop legacy getty autologin + profile startx (session Type=tty breaks AnyDesk).
+  rm -f /etc/systemd/system/getty@tty1.service.d/autologin.conf
+  rmdir /etc/systemd/system/getty@tty1.service.d 2>/dev/null || true
+  systemctl set-default graphical.target
 
   if [[ -f /etc/X11/Xwrapper.config ]]; then
     if grep -q '^allowed_users=' /etc/X11/Xwrapper.config; then
@@ -130,7 +129,7 @@ EOF
 IdleAction=ignore
 EOF
 
-  install -d -o "$KIOSK_USER" -g "$(kiosk_group)" \
+  install -d -o "$KIOSK_USER" -g "$group" \
     "${home}/.config/openbox" \
     "${home}/.config/pcmanfm/default" \
     "${home}/.config/autostart" \
@@ -142,26 +141,27 @@ EOF
 [Desktop Entry]
 Hidden=true
 EOF
-    chown "$KIOSK_USER:$(kiosk_group)" "${home}/.config/autostart/${hidden}.desktop"
+    chown "$KIOSK_USER:$group" "${home}/.config/autostart/${hidden}.desktop"
   done
 
-  install -m 0755 -o "$KIOSK_USER" -g "$(kiosk_group)" \
+  install -m 0755 -o "$KIOSK_USER" -g "$group" \
     "${ROOT}/share/xinitrc" "${home}/.xinitrc"
-  install -m 0644 -o "$KIOSK_USER" -g "$(kiosk_group)" \
+  install -m 0644 -o "$KIOSK_USER" -g "$group" \
     "${ROOT}/share/openbox-rc.xml" "${home}/.config/openbox/rc.xml"
-  install -m 0644 -o "$KIOSK_USER" -g "$(kiosk_group)" \
+  install -m 0644 -o "$KIOSK_USER" -g "$group" \
     "${ROOT}/share/openbox-menu.xml" "${home}/.config/openbox/menu.xml"
-  install -m 0755 -o "$KIOSK_USER" -g "$(kiosk_group)" \
+  install -m 0755 -o "$KIOSK_USER" -g "$group" \
     "${ROOT}/share/openbox-autostart" "${home}/.config/openbox/autostart"
-  install -m 0644 -o "$KIOSK_USER" -g "$(kiosk_group)" \
+  install -m 0644 -o "$KIOSK_USER" -g "$group" \
     "${ROOT}/share/pcmanfm-desktop.conf" "${home}/.config/pcmanfm/default/desktop-items-0.conf"
 
   cat >"${home}/.config/user-dirs.dirs" <<'EOF'
 XDG_DESKTOP_DIR="$HOME/Desktop"
 XDG_DOWNLOAD_DIR="$HOME/Downloads"
 EOF
-  chown "$KIOSK_USER:$(kiosk_group)" "${home}/.config/user-dirs.dirs"
+  chown "$KIOSK_USER:$group" "${home}/.config/user-dirs.dirs"
 
+  # Runtime/bus only — graphical session is autodarts-xsession.service (Type=x11).
   begin="# BEGIN autodarts-runner"
   end="# END autodarts-runner"
   snippet="$(
@@ -172,19 +172,25 @@ fi
 if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ -n "${XDG_RUNTIME_DIR:-}" ] && [ -S "${XDG_RUNTIME_DIR}/bus" ]; then
   export DBUS_SESSION_BUS_ADDRESS="unix:path=${XDG_RUNTIME_DIR}/bus"
 fi
-if [ -z "${DISPLAY:-}" ] && [ "${XDG_VTNR:-0}" = 1 ]; then
-  setterm -blank 0 -powerdown 0 2>/dev/null || true
-  startx
-  sleep 2
-fi
 EOF
   )"
   touch "${home}/.profile"
-  chown "$KIOSK_USER:$(kiosk_group)" "${home}/.profile"
+  chown "$KIOSK_USER:$group" "${home}/.profile"
   upsert_block "${home}/.profile" "$begin" "$end" "$snippet" "$KIOSK_USER"
   if [[ -f "${home}/.bash_profile" ]]; then
     upsert_block "${home}/.bash_profile" "$begin" "$end" "$snippet" "$KIOSK_USER"
   fi
+
+  unit_src="${ROOT}/share/autodarts-xsession.service.in"
+  unit_dst=/etc/systemd/system/autodarts-xsession.service
+  [[ -f "$unit_src" ]] || die "missing ${unit_src}"
+  sed -e "s/@KIOSK_USER@/${KIOSK_USER}/g" -e "s/@KIOSK_GROUP@/${group}/g" \
+    "$unit_src" >"$unit_dst"
+  chmod 0644 "$unit_dst"
+  systemctl daemon-reload
+  # Prefer our X11 unit over getty autologin on tty1 (AnyDesk needs Type=x11).
+  systemctl disable getty@tty1.service >/dev/null 2>&1 || true
+  systemctl enable autodarts-xsession.service >/dev/null 2>&1 || warn "autodarts-xsession was not enabled"
 }
 
 # The machine is usually off, so cleanup runs at boot instead of on a weekly timer.

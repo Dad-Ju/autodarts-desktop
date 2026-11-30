@@ -29,7 +29,7 @@
       "title_de": "Kiosk-Repo-URL",
       "description": "Git remote for kiosk updates. Forks/private remotes need deploy-key auth on this machine.",
       "description_de": "Git-Remote für Kiosk-Updates. Forks/private Remotes brauchen Deploy-Key-Auth auf diesem Gerät.",
-      "default": "https://github.com/Dad-Ju/autodarts-desktop.git"
+      "default": "https://github.com/dartflight-labs/ad-kiosk.git"
     },
     "REPO_BRANCH": {
       "type": "string",

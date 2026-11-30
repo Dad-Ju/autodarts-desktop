@@ -93,11 +93,10 @@ choose_mode() {
   if [[ "$lang" == de ]]; then
     title="Bildschirm"
     text="Wie ist der Monitor gedreht?"
-    choice="$(zenity --list --radiolist \
+    choice="$(autodarts-dialog radiolist \
       --width=420 --height=280 \
       --title="$title" --text="$text" \
-      --hide-header --print-column=2 \
-      --column="" --column="" --column="" \
+      --rows \
       "$([[ "$current" == normal ]] && printf TRUE || printf FALSE)" normal "Querformat" \
       "$([[ "$current" == left ]] && printf TRUE || printf FALSE)" left "Hochformat links" \
       "$([[ "$current" == right ]] && printf TRUE || printf FALSE)" right "Hochformat rechts" \
@@ -106,11 +105,10 @@ choose_mode() {
   else
     title="Display"
     text="Choose how the monitor is turned."
-    choice="$(zenity --list --radiolist \
+    choice="$(autodarts-dialog radiolist \
       --width=420 --height=280 \
       --title="$title" --text="$text" \
-      --hide-header --print-column=2 \
-      --column="" --column="" --column="" \
+      --rows \
       "$([[ "$current" == normal ]] && printf TRUE || printf FALSE)" normal "Landscape" \
       "$([[ "$current" == left ]] && printf TRUE || printf FALSE)" left "Portrait left" \
       "$([[ "$current" == right ]] && printf TRUE || printf FALSE)" right "Portrait right" \
@@ -121,9 +119,9 @@ choose_mode() {
   [[ -n "$choice" ]] || return 0
   if ! apply_mode "$choice"; then
     if [[ "$lang" == de ]]; then
-      zenity --error --width=320 --text="Der Monitor konnte nicht gedreht werden." || true
+      autodarts-dialog error --width=320 --text="Der Monitor konnte nicht gedreht werden." || true
     else
-      zenity --error --width=320 --text="The monitor could not be turned." || true
+      autodarts-dialog error --width=320 --text="The monitor could not be turned." || true
     fi
     return 1
   fi
@@ -139,7 +137,7 @@ case "${1:-}" in
     apply_mode "$1" && save_mode "$1"
     ;;
   *)
-    command -v zenity >/dev/null 2>&1 || exit 1
+    command -v autodarts-dialog >/dev/null 2>&1 || exit 1
     choose_mode
     ;;
 esac

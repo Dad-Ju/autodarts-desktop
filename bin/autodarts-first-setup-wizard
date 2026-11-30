@@ -3,11 +3,25 @@
 # Prints setup.sh flags to stdout (one token per line), e.g.
 #   --quirk
 #   uvc
-# Prompts on the controlling TTY.
+# Prompts on the controlling TTY. Catalog comes from the quirks channel.
 set -euo pipefail
 
 ROOT="${ROOT:-${INSTALL_ROOT:-/opt/autodarts-runner}}"
-CATALOG="${ROOT}/quirks/catalog"
+INSTALL_ROOT="$ROOT"
+ENV_FILE="${ENV_FILE:-/etc/autodarts-runner.env}"
+
+if [[ -f "${ROOT}/modules/common.sh" && -f "${ROOT}/modules/quirks.sh" ]]; then
+  # shellcheck source=/dev/null
+  source "${ROOT}/modules/common.sh"
+  # shellcheck source=/dev/null
+  source "${ROOT}/modules/quirks.sh"
+  if [[ -f "$ENV_FILE" ]]; then
+    # shellcheck source=/dev/null
+    source "$ENV_FILE"
+  fi
+  sync_quirks_channel update >/dev/null 2>&1 || sync_quirks_channel pin >/dev/null 2>&1 || true
+fi
+
 TTY="${AUTODARTS_WIZARD_TTY:-}"
 if [[ -z "$TTY" ]]; then
   if [[ -r /dev/tty ]]; then
@@ -30,14 +44,14 @@ esac
 
 if [[ "$de" -eq 1 ]]; then
   title="Autodarts Ersteinrichtung — Quirks"
-  lead="Optionale Pakete für diese Installation wählen."
+  lead="Optionale Pakete für diese Installation wählen (Community-Kiosk)."
   help="Nummer eingeben zum Umschalten. all / none / done"
   none_hint="(nichts gewählt = nur Basis-Kiosk)"
   prompt="Auswahl"
   done_msg="Auswahl übernommen."
 else
   title="Autodarts first setup — Quirks"
-  lead="Choose optional packages for this install."
+  lead="Choose optional packages for this install (community kiosk)."
   help="Type a number to toggle. all / none / done"
   none_hint="(nothing selected = base kiosk only)"
   prompt="Choice"
@@ -48,24 +62,52 @@ declare -a IDS=()
 declare -a LABELS=()
 declare -a ON=()
 
-shopt -s nullglob
-for f in "${CATALOG}"/*.env; do
-  [[ -f "$f" ]] || continue
-  ID=""; NAME_EN=""; NAME_DE=""
-  # shellcheck disable=SC1090
-  source "$f"
-  id="${ID:-$(basename "$f" .env)}"
-  [[ -n "$id" ]] || continue
-  if [[ "$de" -eq 1 ]]; then
-    label="${NAME_DE:-${NAME_EN:-$id}}"
-  else
-    label="${NAME_EN:-$id}"
-  fi
-  IDS+=("$id")
-  LABELS+=("$label")
-  ON+=(0)
-done
-shopt -u nullglob
+load_from_channel() {
+  local id cat
+  [[ "$(type -t list_catalog_ids)" == "function" ]] || return 1
+  while IFS= read -r id; do
+    [[ -n "$id" ]] || continue
+    ID=""; NAME_EN=""; NAME_DE=""; SUMMARY_EN=""; SUMMARY_DE=""
+    cat="$(quirk_catalog_file "$id")"
+    [[ -f "$cat" ]] || continue
+    # shellcheck disable=SC1090
+    source "$cat"
+    if [[ "$de" -eq 1 ]]; then
+      label="${NAME_DE:-${NAME_EN:-$id}}"
+    else
+      label="${NAME_EN:-$id}"
+    fi
+    IDS+=("$id")
+    LABELS+=("$label")
+    ON+=(0)
+  done < <(list_catalog_ids)
+  [[ ${#IDS[@]} -gt 0 ]]
+}
+
+load_from_tree() {
+  local f id label
+  local catalog="${ROOT}/quirks/catalog"
+  shopt -s nullglob
+  for f in "${catalog}"/*.env; do
+    [[ -f "$f" ]] || continue
+    ID=""; NAME_EN=""; NAME_DE=""
+    # shellcheck disable=SC1090
+    source "$f"
+    id="${ID:-$(basename "$f" .env)}"
+    [[ -n "$id" ]] || continue
+    if [[ "$de" -eq 1 ]]; then
+      label="${NAME_DE:-${NAME_EN:-$id}}"
+    else
+      label="${NAME_EN:-$id}"
+    fi
+    IDS+=("$id")
+    LABELS+=("$label")
+    ON+=(0)
+  done
+  shopt -u nullglob
+}
+
+load_from_channel || load_from_tree
 
 # Non-interactive / no TTY: select nothing.
 if [[ ${#IDS[@]} -eq 0 || ! -c "$TTY" ]]; then
@@ -82,7 +124,7 @@ draw() {
     local i mark
     for i in "${!IDS[@]}"; do
       if [[ "${ON[$i]}" -eq 1 ]]; then mark="x"; else mark=" "; fi
-      printf '  [%s]  %2d) %-14s  %s\n' "$mark" "$((i + 1))" "${IDS[$i]}" "${LABELS[$i]}"
+      printf '  [%s]  %2d) %-22s  %s\n' "$mark" "$((i + 1))" "${IDS[$i]}" "${LABELS[$i]}"
     done
     printf '\n'
   } >"$TTY"

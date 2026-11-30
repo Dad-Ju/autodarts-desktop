@@ -4,6 +4,26 @@ All notable changes to this project are documented here.
 
 Format: `MAJOR.MINOR.PATCH / codename` — the codename is a short label for what the release is about.
 
+## 1.1.0 / kiosk-rename
+
+Backend / infra minor (not a user-facing 2.x break). Migrations run on **minor** bumps; **major** (2.x+) stays for user-facing breaking changes with confirm.
+
+### Changed
+
+- Org / remotes: **`dartflight-labs/ad-kiosk`** + **`dartflight-labs/kiosk-quirks`** (paths stay `/opt/autodarts-runner`, CLIs `autodarts-*`)
+- Community positioning: README/wiki link official Autodarts ([autodarts.io](https://autodarts.io)); not affiliated with Autodarts GmbH
+- Quirks catalog externalized to **[kiosk-quirks](https://github.com/dartflight-labs/kiosk-quirks)** (`QUIRKS_URL` / `QUIRKS_REF`); install `SOURCE=package`; Advanced **Channel** + Manage; **Update catalog** always on Quirks tab
+- Settings: fixed left nav; Versions **Run diagnostics**; Display orientation icons apply on click; Config export/import includes `enabled_quirks` + timestamped `~/Tools/export/…`
+- Tools: **Editor** (Mousepad); prompts via **yad** (`autodarts-dialog`, centered); Diagnostics prefers TUI in a terminal
+- One-shot [`migrations/001-rename-github-repo-urls.sh`](migrations/001-rename-github-repo-urls.sh): legacy `REPO_URL` → `dartflight-labs/ad-kiosk`, seed quirks channel, `builtin` → `package`
+
+### Fixed
+
+- Graphical session via `autodarts-xsession.service` with logind `Type=x11` (AnyDesk no longer sees a false “Wayland” / unsupported display from getty+`startx`)
+- Openbox centers Tools / yad / terminal / Mousepad / pcmanfm windows
+- Diagnostics Tools launcher keeps the shell only when exit ≠ 0
+- Settings Chromium uses `--password-store=basic` (no keyring prompt); Advanced toggle refreshes Config immediately (`REPO_BRANCH`)
+
 ## 1.0.1 / swiftshader
 
 ### Added
@@ -31,7 +51,7 @@ First feature-complete quirks + Settings release (`VERSION` = 1.0.0).
 
 - UVC, Darts-Hub, and USB Wi-Fi helpers moved out of core toggles into quirks
 - Display rotation lives in Settings (removed from Tools / Openbox menu)
-- Tools folder: Terminal, AnyDesk, Settings, Chrome Restart, Diagnostics
+- Tools folder: Terminal, AnyDesk, Settings, Editor, Chrome Restart, Diagnostics
 - Openbox short menu: Play, Settings, Chrome Restart, power (no Display, no quirk injects)
 - Default `iso/build-iso.sh` / Windows builder write primarily a vanilla image (`--repo-url` in `kiosk.flags`)
 

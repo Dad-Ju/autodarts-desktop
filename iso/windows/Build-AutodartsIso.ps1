@@ -39,7 +39,7 @@ param(
   [switch]$DartsHub,
 
   [Parameter(ParameterSetName = 'Build')]
-  [string]$RepoUrl = 'https://github.com/Dad-Ju/autodarts-desktop.git',
+  [string]$RepoUrl = 'https://github.com/dartflight-labs/ad-kiosk.git',
 
   [Parameter(ParameterSetName = 'Build')]
   [ValidateScript({ $_ -eq -1 -or ($_ -ge 0 -and $_ -le 64) })]

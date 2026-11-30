@@ -156,23 +156,7 @@ EOF
 }
 
 choose_mode_interactive() {
-  if [[ -n "${DISPLAY:-}" ]] && command -v zenity >/dev/null 2>&1; then
-    local picked=""
-    picked="$(zenity --list \
-      --title="$TITLE" \
-      --text="$MODE_TEXT" \
-      --column="$MODE_COL1" --column="$MODE_COL2" \
-      "all" "$MODE_ALL" \
-      "autodarts" "$MODE_AD" \
-      "dartshub" "$MODE_DH" \
-      --height=320 --width=560 2>/dev/null || true)"
-    if [[ -n "$picked" ]]; then
-      echo "$picked"
-      return 0
-    fi
-    return 1
-  fi
-
+  # Prefer TUI inside Tools/Settings terminal — no floating dialog jump.
   if [[ -t 0 && -t 1 ]]; then
     local answer=""
     echo "$MODE_PROMPT"
@@ -189,24 +173,27 @@ choose_mode_interactive() {
     return 0
   fi
 
+  if command -v autodarts-dialog >/dev/null 2>&1; then
+    local picked=""
+    picked="$(autodarts-dialog list \
+      --title="$TITLE" \
+      --text="$MODE_TEXT" \
+      --width=560 --height=320 \
+      --columns "$MODE_COL1" "$MODE_COL2" \
+      --rows all "$MODE_ALL" autodarts "$MODE_AD" dartshub "$MODE_DH" \
+      2>/dev/null || true)"
+    picked="${picked%%|*}"
+    if [[ -n "$picked" ]]; then
+      echo "$picked"
+      return 0
+    fi
+    return 1
+  fi
+
   echo "all"
 }
 
 choose_upload_interactive() {
-  if [[ -n "${DISPLAY:-}" ]] && command -v zenity >/dev/null 2>&1; then
-    if zenity --question \
-      --title="$TITLE" \
-      --text="$UPLOAD_WARN" \
-      --ok-label="$UPLOAD_OK" \
-      --cancel-label="$UPLOAD_CANCEL" \
-      --width=560 2>/dev/null; then
-      echo "yes"
-    else
-      echo "no"
-    fi
-    return 0
-  fi
-
   if [[ -t 0 && -t 1 ]]; then
     local answer=""
     echo
@@ -217,6 +204,20 @@ choose_upload_interactive() {
       y|Y|yes|YES|j|J|ja|JA) echo "yes" ;;
       *) echo "no" ;;
     esac
+    return 0
+  fi
+
+  if command -v autodarts-dialog >/dev/null 2>&1; then
+    if autodarts-dialog question \
+      --title="$TITLE" \
+      --text="$UPLOAD_WARN" \
+      --ok="$UPLOAD_OK" \
+      --cancel="$UPLOAD_CANCEL" \
+      --width=560 2>/dev/null; then
+      echo "yes"
+    else
+      echo "no"
+    fi
     return 0
   fi
 
@@ -652,14 +653,18 @@ PY
 show_info() {
   local text="$1"
   echo "$text"
-  if [[ -n "${DISPLAY:-}" ]] && command -v zenity >/dev/null 2>&1; then
-    # Prefer the kiosk user session so zenity can talk to the desktop.
-    if [[ "$(id -u)" -eq 0 ]]; then
-      runuser -u "$KIOSK_USER" -- env DISPLAY="${DISPLAY:-:0}" \
-        zenity --info --title="$TITLE" --text="$text" --width=560 2>/dev/null || true
-    else
-      zenity --info --title="$TITLE" --text="$text" --width=560 2>/dev/null || true
-    fi
+  # Skip GUI when already in a terminal (Tools / Settings diagnostics).
+  if [[ -t 0 && -t 1 ]]; then
+    return 0
+  fi
+  if ! command -v autodarts-dialog >/dev/null 2>&1; then
+    return 0
+  fi
+  if [[ "$(id -u)" -eq 0 && -n "${KIOSK_USER:-}" ]]; then
+    runuser -u "$KIOSK_USER" -- env DISPLAY="${DISPLAY:-:0}" \
+      autodarts-dialog info --title="$TITLE" --text="$text" --width=560 2>/dev/null || true
+  else
+    autodarts-dialog info --title="$TITLE" --text="$text" --width=560 2>/dev/null || true
   fi
 }
 

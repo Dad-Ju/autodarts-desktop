@@ -144,6 +144,12 @@ install_desktop() {
   install -m 0755 -o root -g root \
     "${ROOT}/bin/autodarts-diagnostics" /usr/local/bin/autodarts-diagnostics
   install -m 0755 -o root -g root \
+    "${ROOT}/bin/autodarts-diagnostics-ui" /usr/local/bin/autodarts-diagnostics-ui
+  install -m 0755 -o root -g root \
+    "${ROOT}/bin/autodarts-dialog" /usr/local/bin/autodarts-dialog
+  install -m 0755 -o root -g root \
+    "${ROOT}/bin/autodarts-display" /usr/local/bin/autodarts-display
+  install -m 0755 -o root -g root \
     "${ROOT}/bin/autodarts-first-setup-wizard" /usr/local/bin/autodarts-first-setup-wizard
   cat >/etc/sudoers.d/autodarts-update <<EOF
 ${KIOSK_USER} ALL=(root) NOPASSWD: /usr/local/bin/autodarts-update
@@ -186,12 +192,14 @@ EOF
   write_desktop_entry "01-terminal.desktop" "Terminal" "Terminal" "/usr/bin/xfce4-terminal" "utilities-terminal" "$tools"
   write_desktop_entry "02-anydesk.desktop" "AnyDesk" "AnyDesk" "/usr/bin/anydesk" "anydesk" "$tools"
   write_desktop_entry "03-settings.desktop" "Settings" "Einstellungen" "/usr/local/bin/autodarts-settings" "preferences-system" "$tools"
-  write_desktop_entry "04-restart-chrome.desktop" "Chrome Restart" "Chrome Neustarten" "/usr/local/bin/autodarts-chrome --restart" "${icons}/restart.png" "$tools"
-  write_desktop_entry "05-diagnostics.desktop" "Diagnostics" "Diagnose" "/usr/bin/xfce4-terminal --hold -e /usr/local/bin/autodarts-diagnostics" "text-x-generic" "$tools"
+  write_desktop_entry "04-editor.desktop" "Editor" "Texteditor" "/usr/bin/mousepad" "accessories-text-editor" "$tools"
+  write_desktop_entry "05-restart-chrome.desktop" "Chrome Restart" "Chrome Neustarten" "/usr/local/bin/autodarts-chrome --restart" "${icons}/restart.png" "$tools"
+  write_desktop_entry "06-diagnostics.desktop" "Diagnostics" "Diagnose" "/usr/bin/xfce4-terminal --geometry=100x30 --disable-server -e /usr/local/bin/autodarts-diagnostics-ui" "text-x-generic" "$tools"
   # Display lives in Settings now; Diagnostics stays as its own Tools entry.
   rm -f "${tools}/03-update.desktop" \
     "${tools}/04-display.desktop" \
-    "${tools}/06-diagnostics.desktop" \
+    "${tools}/04-restart-chrome.desktop" \
+    "${tools}/05-diagnostics.desktop" \
     "${home}/Desktop/04-restart-chrome.desktop" \
     "${home}/Desktop/05-reboot.desktop" \
     "${home}/Desktop/06-shutdown.desktop" \

@@ -80,6 +80,12 @@ write_env() {
     printf 'TRACK=%q\n' "$TRACK"
     printf 'UVC=%q\n' "${UVC:-0}"
     printf 'DARTS_HUB=%q\n' "${DARTS_HUB:-0}"
+    if [[ -n "${QUIRKS_URL:-}" ]]; then
+      printf 'QUIRKS_URL=%q\n' "$QUIRKS_URL"
+    fi
+    if [[ -n "${QUIRKS_REF:-}" ]]; then
+      printf 'QUIRKS_REF=%q\n' "$QUIRKS_REF"
+    fi
   } >"$tmp"
   install -m 0644 "$tmp" "$ENV_FILE"
   rm -f "$tmp"

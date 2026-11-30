@@ -52,7 +52,7 @@ $lblRepo.AutoSize = $true
 $lblRepo.Location = New-Object System.Drawing.Point(16, 148)
 
 $txtRepo = New-Object System.Windows.Forms.TextBox
-$txtRepo.Text = 'https://github.com/Dad-Ju/autodarts-desktop.git'
+$txtRepo.Text = 'https://github.com/dartflight-labs/ad-kiosk.git'
 $txtRepo.Location = New-Object System.Drawing.Point(16, 168)
 $txtRepo.Width = 582
 
@@ -248,7 +248,7 @@ function Invoke-BuildAction {
   try {
     Add-LogLine 'starting build…'
     $repo = $txtRepo.Text.Trim()
-    if (-not $repo) { $repo = 'https://github.com/Dad-Ju/autodarts-desktop.git' }
+    if (-not $repo) { $repo = 'https://github.com/dartflight-labs/ad-kiosk.git' }
     $out = Build-AutodartsIso `
       -Ax900:$chkAx.Checked `
       -Mt7601u:$chkMt.Checked `

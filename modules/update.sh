@@ -1,7 +1,7 @@
 #!/bin/bash
 # Copy this tree into place and refresh it from Git on boot.
 
-DEFAULT_REPO_URL="https://github.com/Dad-Ju/autodarts-desktop.git"
+DEFAULT_REPO_URL="https://github.com/dartflight-labs/ad-kiosk.git"
 RUNNER_STATE_DIR=/var/lib/autodarts-runner
 PENDING_MAJOR_FILE="${RUNNER_STATE_DIR}/pending-major"
 MAJOR_ETA_MINUTES="${MAJOR_ETA_MINUTES:-15}"
@@ -115,6 +115,16 @@ run_migrations() {
 
 apply_kiosk_update_soft() {
   relink_runner
+  # Idempotent desktop/session refresh (e.g. autodarts-xsession for AnyDesk/X11).
+  if [[ -n "${KIOSK_USER:-}" && -f "${INSTALL_ROOT}/modules/kiosk.sh" ]]; then
+    # shellcheck source=/dev/null
+    source "${INSTALL_ROOT}/modules/common.sh"
+    # shellcheck source=/dev/null
+    source "${INSTALL_ROOT}/modules/kiosk.sh"
+    if declare -F install_kiosk_session >/dev/null 2>&1; then
+      ROOT="$INSTALL_ROOT" install_kiosk_session || warn "install_kiosk_session during soft update failed"
+    fi
+  fi
 }
 
 apply_kiosk_update_major() {
@@ -315,9 +325,9 @@ After you confirm, it applies on the next reboot.
 Stage it for the next reboot now?"
       ;;
   esac
-  if [[ -n "${DISPLAY:-}" ]] && command -v zenity >/dev/null 2>&1 && [[ -n "${KIOSK_USER:-}" ]]; then
+  if [[ -n "${DISPLAY:-}" ]] && command -v autodarts-dialog >/dev/null 2>&1 && [[ -n "${KIOSK_USER:-}" ]]; then
     if runuser -u "$KIOSK_USER" -- env DISPLAY="${DISPLAY:-:0}" \
-      zenity --question --title="$title" --text="$text" --width=480 2>/dev/null; then
+      autodarts-dialog question --title="$title" --text="$text" --width=480 2>/dev/null; then
       confirm_pending_major
       return 0
     fi
@@ -363,9 +373,16 @@ process_repo_update() {
       pull_repo || true
       apply_kiosk_update_soft
       ;;
-    patch | minor)
-      log "Soft update ${before_ver} -> ${after_ver} (${bump})"
+    patch)
+      log "Soft update ${before_ver} -> ${after_ver} (patch)"
       pull_repo || return 1
+      apply_kiosk_update_soft
+      ;;
+    minor)
+      # Backend one-shots live in migrations/; no user confirm (unlike major / 2.x).
+      log "Minor update ${before_ver} -> ${after_ver} (migrations + soft apply)"
+      pull_repo || return 1
+      run_migrations "$before_ver" "$after_ver" || warn "Minor migrations reported errors"
       apply_kiosk_update_soft
       ;;
     major)
@@ -418,8 +435,21 @@ process_repo_update_interactive() {
       apply_kiosk_update_soft || true
       printf 'current %s\n' "$before_ver"
       ;;
-    patch | minor)
+    patch)
       if pull_repo && apply_kiosk_update_soft; then
+        printf 'applied %s %s %s\n' "$bump" "$before_ver" "$after_ver"
+      else
+        printf 'apply_failed %s %s %s\n' "$bump" "$before_ver" "$after_ver"
+        return 1
+      fi
+      ;;
+    minor)
+      if ! pull_repo; then
+        printf 'apply_failed %s %s %s\n' "$bump" "$before_ver" "$after_ver"
+        return 1
+      fi
+      run_migrations "$before_ver" "$after_ver" || warn "Minor migrations reported errors"
+      if apply_kiosk_update_soft; then
         printf 'applied %s %s %s\n' "$bump" "$before_ver" "$after_ver"
       else
         printf 'apply_failed %s %s %s\n' "$bump" "$before_ver" "$after_ver"

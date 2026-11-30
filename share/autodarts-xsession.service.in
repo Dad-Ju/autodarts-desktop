@@ -1,0 +1,31 @@
+[Unit]
+Description=Autodarts X11 kiosk session (@KIOSK_USER@)
+Documentation=https://github.com/Dad-Ju/autodarts-kiosk/wiki/Desktop
+After=systemd-user-sessions.service
+Conflicts=getty@tty1.service
+ConditionPathExists=/home/@KIOSK_USER@/.xinitrc
+
+[Service]
+Type=simple
+User=@KIOSK_USER@
+Group=@KIOSK_GROUP@
+WorkingDirectory=~
+PAMName=login
+Environment=XDG_SESSION_TYPE=x11
+Environment=HOME=/home/@KIOSK_USER@
+TTYPath=/dev/tty1
+StandardInput=tty
+StandardOutput=journal
+StandardError=journal
+UnsetEnvironment=TERM
+UtmpIdentifier=tty1
+UtmpMode=user
+ExecStartPre=/usr/bin/chvt 1
+# Keep the TTY attached so logind classifies this as a local x11 seat session.
+# Do not pass -logfile: Xorg rejects it when started with elevated privileges.
+ExecStart=/usr/bin/startx /home/@KIOSK_USER@/.xinitrc -- :0 vt1 -keeptty
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=graphical.target

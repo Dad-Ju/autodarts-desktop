@@ -147,6 +147,42 @@ def quirk_set_branch(quirk_id: str, branch: str) -> dict[str, Any]:
     return _run([str(QUIRKS_BIN), "set-branch", quirk_id, branch], timeout=600)
 
 
+def quirks_channels() -> dict[str, Any]:
+    result = _run([str(QUIRKS_BIN), "channels"], timeout=60)
+    raw = (result.get("stdout") or "").strip()
+    if result.get("ok") and raw:
+        try:
+            import json
+
+            parsed = json.loads(raw)
+            if isinstance(parsed, dict):
+                result["channels"] = parsed.get("channels") or []
+                result["active"] = parsed.get("active")
+                result["quirks_url"] = parsed.get("quirks_url")
+                result["quirks_ref"] = parsed.get("quirks_ref")
+                return result
+        except (json.JSONDecodeError, TypeError, ValueError):
+            pass
+    result["channels"] = []
+    return result
+
+
+def quirks_channel_use(channel_id: str) -> dict[str, Any]:
+    return _run([str(QUIRKS_BIN), "channel-use", channel_id], timeout=600)
+
+
+def quirks_channel_add(channel_id: str, name: str, url: str) -> dict[str, Any]:
+    return _run([str(QUIRKS_BIN), "channel-add", channel_id, name, url], timeout=60)
+
+
+def quirks_channel_remove(channel_id: str) -> dict[str, Any]:
+    return _run([str(QUIRKS_BIN), "channel-remove", channel_id], timeout=60)
+
+
+def quirks_catalog_update() -> dict[str, Any]:
+    return _run([str(QUIRKS_BIN), "catalog-update"], timeout=1800)
+
+
 def run_update() -> dict[str, Any]:
     return _run([str(INSTALL_ROOT / "bin" / "autodarts-update")], timeout=1800)
 
@@ -306,12 +342,8 @@ def display_get() -> dict[str, Any]:
     return {"orientation": info.get("orientation", "normal")}
 
 
-def display_set(mode: str) -> dict[str, Any]:
-    mode = (mode or "").strip()
-    if mode not in ("normal", "left", "right", "inverted"):
-        return {"ok": False, "stderr": "invalid orientation"}
-    if not DISPLAY_BIN.is_file():
-        return {"ok": False, "stderr": "autodarts-display missing"}
+def _kiosk_display_env() -> tuple[str, str, Path, Path] | dict[str, Any]:
+    """Resolve KIOSK_USER + DISPLAY + XAUTHORITY for GUI launches. On error returns a result dict."""
     env = _parse_env()
     user = env.get("KIOSK_USER", "")
     if not user:
@@ -332,6 +364,19 @@ def display_set(mode: str) -> dict[str, Any]:
         pass
     if not auth:
         auth = str(home / ".Xauthority")
+    return user, display, Path(auth), home
+
+
+def display_set(mode: str) -> dict[str, Any]:
+    mode = (mode or "").strip()
+    if mode not in ("normal", "left", "right", "inverted"):
+        return {"ok": False, "stderr": "invalid orientation"}
+    if not DISPLAY_BIN.is_file():
+        return {"ok": False, "stderr": "autodarts-display missing"}
+    resolved = _kiosk_display_env()
+    if isinstance(resolved, dict):
+        return resolved
+    user, display, auth, home = resolved
     return _run(
         [
             "runuser",
@@ -347,3 +392,43 @@ def display_set(mode: str) -> dict[str, Any]:
         ],
         timeout=30,
     )
+
+
+def diagnostics_launch() -> dict[str, Any]:
+    """Open the interactive Diagnostics Tools UI in a terminal (same as Desktop → Tools)."""
+    diag_ui = Path("/usr/local/bin/autodarts-diagnostics-ui")
+    if not diag_ui.is_file():
+        diag_ui = INSTALL_ROOT / "bin" / "autodarts-diagnostics-ui"
+    if not diag_ui.is_file():
+        return {"ok": False, "stderr": "autodarts-diagnostics-ui missing"}
+    term = shutil.which("xfce4-terminal")
+    if not term:
+        return {"ok": False, "stderr": "xfce4-terminal missing"}
+    resolved = _kiosk_display_env()
+    if isinstance(resolved, dict):
+        return resolved
+    user, display, auth, home = resolved
+    try:
+        subprocess.Popen(
+            [
+                "runuser",
+                "-u",
+                user,
+                "--",
+                "env",
+                f"DISPLAY={display}",
+                f"XAUTHORITY={auth}",
+                f"HOME={home}",
+                term,
+                "--geometry=100x30",
+                "--disable-server",
+                "-e",
+                str(diag_ui),
+            ],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+    except OSError as exc:
+        return {"ok": False, "stderr": str(exc)}
+    return {"ok": True}

@@ -342,7 +342,7 @@ function Write-KioskFlags {
     [bool]$Beta,
     [bool]$Uvc,
     [bool]$DartsHub,
-    [string]$RepoUrl = 'https://github.com/Dad-Ju/autodarts-desktop.git'
+    [string]$RepoUrl = 'https://github.com/dartflight-labs/ad-kiosk.git'
   )
   $lines = New-Object System.Collections.Generic.List[string]
   if (-not [string]::IsNullOrWhiteSpace($RepoUrl)) {
@@ -441,7 +441,7 @@ function Build-AutodartsIso {
     [bool]$Beta = $false,
     [bool]$Uvc = $false,
     [bool]$DartsHub = $false,
-    [string]$RepoUrl = 'https://github.com/Dad-Ju/autodarts-desktop.git'
+    [string]$RepoUrl = 'https://github.com/dartflight-labs/ad-kiosk.git'
   )
 
   if (-not (Test-Path -LiteralPath $Script:PinPath)) {

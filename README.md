@@ -2,6 +2,8 @@
 
 A lean Debian/Ubuntu/Raspberry Pi OS installer that turns a machine into an Autodarts board kiosk. Chromium opens the local board page at `http://127.0.0.1:3180` until the board is signed in and connected, then switches to [play.autodarts.com](https://play.autodarts.com).
 
+**Community project** under [dartflight-labs](https://github.com/dartflight-labs) — not affiliated with Autodarts GmbH. The official Autodarts software and board live at [autodarts.io](https://autodarts.io) and [play.autodarts.com](https://play.autodarts.com); this kiosk only wraps a Linux desktop around them.
+
 ## Contents
 
 - [Why this exists](#why-this-exists)
@@ -21,17 +23,25 @@ It is deliberately slim (roughly **4 GB** of disk in use, not a full desktop or 
 
 ## Screenshots
 
-Desktop and Tools (Terminal, AnyDesk, Settings, Chrome Restart, Diagnostics):
+Desktop:
 
-![Desktop and Tools](share/screenshots/tools.png)
+![Desktop](share/screenshots/desktop.png)
 
-Settings → Versions:
+Tools (Terminal, AnyDesk, Settings, Editor, Chrome Restart, Diagnostics):
+
+![Tools](share/screenshots/tools.png)
+
+Settings → Versions (left nav, diagnostics):
 
 ![Settings Versions](share/screenshots/settings-versions.png)
 
-Settings → Quirks:
+Settings → Quirks (catalog channel, Advanced):
 
 ![Settings Quirks](share/screenshots/settings-quirks.png)
+
+Settings → Display (click to rotate):
+
+![Settings Display](share/screenshots/settings-display.png)
 
 Board page with status bar:
 
@@ -39,7 +49,7 @@ Board page with status bar:
 
 ## Version
 
-**1.0.1 / swiftshader** — builtin `chromium-swiftshader` quirk for VM / software WebGL2; see [CHANGELOG](CHANGELOG.md).
+**1.1.0 / kiosk-rename** — org [`dartflight-labs`](https://github.com/dartflight-labs), repos [`ad-kiosk`](https://github.com/dartflight-labs/ad-kiosk) + [`kiosk-quirks`](https://github.com/dartflight-labs/kiosk-quirks), external quirks channel, X11 session for AnyDesk; see [CHANGELOG](CHANGELOG.md).
 
 See [CHANGELOG.md](CHANGELOG.md) for the full notes.
 
@@ -61,7 +71,7 @@ sudo ./setup.sh --quirk uvc --quirk darts-hub
 sudo reboot
 ```
 
-On a new board, Chrome stays on the local page until setup is saved and the board is connected. More detail: [Install](https://github.com/Dad-Ju/autodarts-desktop/wiki/Install).
+On a new board, Chrome stays on the local page until setup is saved and the board is connected. More detail: [Install](https://github.com/dartflight-labs/ad-kiosk/wiki/Install).
 
 ## Installer ISO
 
@@ -73,29 +83,29 @@ On a new board, Chrome stays on the local page until setup is saved and the boar
 ./iso/build-iso.sh
 ```
 
-Full Linux + Windows build, flash, and pin docs: [ISO Builder](https://github.com/Dad-Ju/autodarts-desktop/wiki/ISO-Builder).
+Full Linux + Windows build, flash, and pin docs: [ISO Builder](https://github.com/dartflight-labs/ad-kiosk/wiki/ISO-Builder).
 
 ## Quirks
 
-Extras that are not core kiosk config — USB Wi-Fi helpers, the camera bandwidth helper (UVC), Darts-Hub, and similar. Pick them in the first-setup wizard, later under **Tools → Settings → Quirks**, or with `autodarts-quirks`.
+Extras that are not core kiosk config — USB Wi-Fi helpers, the camera bandwidth helper (UVC), Darts-Hub, and similar. Packages live in the **[kiosk-quirks](https://github.com/dartflight-labs/kiosk-quirks)** channel (`QUIRKS_URL` / `QUIRKS_REF`); pick them in the first-setup wizard, under **Tools → Settings → Quirks**, or with `autodarts-quirks`.
 
-Core Settings keep Play URL, board track (stable/beta), and the kiosk repo URL.
+Core Settings keep Play URL, board track (stable/beta), and the kiosk repo URL. Config **Export** / **Import** round-trip core settings, quirk configs, and the active quirk set (`~/Tools/export/`).
 
-User guide: [Quirks](https://github.com/Dad-Ju/autodarts-desktop/wiki/Quirks). Authors: [Quirks for developers](https://github.com/Dad-Ju/autodarts-desktop/wiki/Quirks-Dev). New packages: [ad-desktop-quirks](https://github.com/Dad-Ju/ad-desktop-quirks) template.
+User guide: [Quirks](https://github.com/dartflight-labs/ad-kiosk/wiki/Quirks). Authors: [Quirks for developers](https://github.com/dartflight-labs/ad-kiosk/wiki/Quirks-Dev).
 
 ## Docs
 
 | Doc | What |
 | --- | --- |
-| [Wiki Home](https://github.com/Dad-Ju/autodarts-desktop/wiki) | Index |
-| [Install](https://github.com/Dad-Ju/autodarts-desktop/wiki/Install) | Setup details, SSH board CLI, tested device |
-| [ISO Builder](https://github.com/Dad-Ju/autodarts-desktop/wiki/ISO-Builder) | Linux + Windows ISO |
-| [Desktop](https://github.com/Dad-Ju/autodarts-desktop/wiki/Desktop) | Icons, Tools, status bar, boot/updates |
-| [Settings](https://github.com/Dad-Ju/autodarts-desktop/wiki/Settings) | Localhost Settings app |
-| [Quirks](https://github.com/Dad-Ju/autodarts-desktop/wiki/Quirks) | User-facing quirks |
-| [Quirks-Dev](https://github.com/Dad-Ju/autodarts-desktop/wiki/Quirks-Dev) | Writing / packaging quirks |
-| [Layout](https://github.com/Dad-Ju/autodarts-desktop/wiki/Layout) | Repo map |
-| [Developing](https://github.com/Dad-Ju/autodarts-desktop/wiki/Developing) | Contributor getting started + testing |
+| [Wiki Home](https://github.com/dartflight-labs/ad-kiosk/wiki) | Index |
+| [Install](https://github.com/dartflight-labs/ad-kiosk/wiki/Install) | Setup details, SSH board CLI, tested device |
+| [ISO Builder](https://github.com/dartflight-labs/ad-kiosk/wiki/ISO-Builder) | Linux + Windows ISO |
+| [Desktop](https://github.com/dartflight-labs/ad-kiosk/wiki/Desktop) | Icons, Tools, status bar, boot/updates |
+| [Settings](https://github.com/dartflight-labs/ad-kiosk/wiki/Settings) | Localhost Settings app |
+| [Quirks](https://github.com/dartflight-labs/ad-kiosk/wiki/Quirks) | User-facing quirks |
+| [Quirks-Dev](https://github.com/dartflight-labs/ad-kiosk/wiki/Quirks-Dev) | Writing / packaging quirks |
+| [Layout](https://github.com/dartflight-labs/ad-kiosk/wiki/Layout) | Repo map |
+| [Developing](https://github.com/dartflight-labs/ad-kiosk/wiki/Developing) | Contributor getting started + testing |
 | [CHANGELOG.md](CHANGELOG.md) | Release history |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Issues and PRs |
 | [AGENTS.md](AGENTS.md) | Rules for AI agents |

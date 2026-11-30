@@ -1,6 +1,8 @@
 # Agent rules
 
-Guidance for AI agents (and humans) working on **autodarts-desktop**. Hobby project — stay scoped.
+Guidance for AI agents (and humans) working on **ad-kiosk** ([dartflight-labs/ad-kiosk](https://github.com/dartflight-labs/ad-kiosk)). Community / hobby project — stay scoped. On-disk tree remains `/opt/autodarts-runner`.
+
+**Not** Autodarts GmbH. User-facing copy should stay clear this is a community kiosk and should link the official Autodarts software ([autodarts.io](https://autodarts.io), [play.autodarts.com](https://play.autodarts.com)) when introducing the product.
 
 ## Purpose
 
@@ -41,7 +43,7 @@ See [wiki Layout](wiki/Layout.md).
 - No secrets in the repo
 - User-facing change → wiki (README only for why / quickstart / version) + [`CHANGELOG.md`](CHANGELOG.md) under current `VERSION / codename`
 - Wiki/docs-only change → update the page + [`wiki/CHANGELOG.md`](wiki/CHANGELOG.md)
-- Soft (minor/patch) updates must not require migrations; majors add `migrations/NNN-….sh` when needed
+- **PATCH** — soft apply only. **MINOR** — may add `migrations/NNN-….sh` for backend one-shots (no user confirm). **MAJOR (2.x+)** — user-facing / breaking; confirm UX + migrations
 - Do not expand into unrelated refactors or “while I’m here” cleanups unless asked
 - Test expectations: [wiki Developing](wiki/Developing.md) — never flash unknown disks
 

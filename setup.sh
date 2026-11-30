@@ -14,7 +14,8 @@ ROOT="$(cd -P "$(dirname "$SOURCE")" && pwd)"
 ENV_FILE=/etc/autodarts-runner.env
 INSTALL_ROOT=/opt/autodarts-runner
 PLAY_URL="https://play.autodarts.com"
-REPO_URL="https://github.com/Dad-Ju/autodarts-desktop.git"
+REPO_URL="https://github.com/dartflight-labs/ad-kiosk.git"
+QUIRKS_URL="${QUIRKS_URL:-https://github.com/dartflight-labs/kiosk-quirks.git}"
 TRACK="stable"
 KIOSK_USER=""
 UVC=0
@@ -60,7 +61,7 @@ Usage: sudo ./setup.sh [setup|boot] [options]
 
 Options for setup:
   --user NAME            Account that owns the board and the kiosk session
-  --repo-url URL         Git URL for kiosk updates (default: Dad-Ju/autodarts-desktop)
+  --repo-url URL         Git URL for kiosk updates (default: dartflight-labs/ad-kiosk)
   --play-url URL         Page Chromium opens (default https://play.autodarts.com)
   --beta                 Install the Autodarts beta track
   --uvc                  Enable builtin UVC camera-bandwidth quirk (Secure Boot must be off)
@@ -189,10 +190,16 @@ setup_main() {
   require_debian
   resolve_kiosk_user
   [[ -n "${REPO_URL:-}" ]] || REPO_URL="$DEFAULT_REPO_URL"
+  [[ -n "${QUIRKS_URL:-}" ]] || QUIRKS_URL="https://github.com/dartflight-labs/kiosk-quirks.git"
   write_env
   sync_tree
   if [[ "$ROOT" != "$INSTALL_ROOT" ]]; then
     exec "${INSTALL_ROOT}/setup.sh" "${ORIGINAL_ARGS[@]}"
+  fi
+  if declare -F sync_quirks_channel >/dev/null 2>&1; then
+    log "Syncing quirks channel"
+    sync_quirks_channel update || warn "quirks channel sync failed"
+    quirks_channels_ensure || true
   fi
   if [[ "$RUN_WIZARD" == 1 ]]; then
     log "Running first-setup quirk wizard"
@@ -253,7 +260,7 @@ Then start the background service again:
 On the desktop, Alt+F4 or Ctrl+Alt+W closes Chrome.
 Ctrl+Alt+F2 is a text login if the screen needs a shell.
 Play, Board, Tools, Restart, and Shutdown are on the desktop.
-The Tools folder has Terminal, AnyDesk, Settings, Chrome Restart, and Diagnostics.
+The Tools folder has Terminal, AnyDesk, Settings, Editor, Chrome Restart, and Diagnostics.
 Display rotation is inside Settings. The right-click menu stays short: Play, Settings, Chrome Restart, Restart, Shutdown.
 Wi-Fi, volume, and Bluetooth are on the bottom bar.
 EOF

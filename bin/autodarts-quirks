@@ -135,9 +135,32 @@ case "$cmd" in
     [[ $# -ge 3 ]] || { echo "Usage: autodarts-quirks set-branch <id> <branch>"; exit 1; }
     set_imported_branch "$2" "$3"
     ;;
+  catalog-update)
+    sync_quirks_channel update
+    update_enabled_quirks
+    echo "Quirks catalog updated (QUIRKS_REF=$(quirks_env_get QUIRKS_REF))"
+    ;;
+  channels)
+    quirks_channels_json
+    ;;
+  channel-add)
+    [[ $# -ge 4 ]] || { echo "Usage: autodarts-quirks channel-add <id> <name> <url>"; exit 1; }
+    quirks_channel_add "$2" "$3" "$4"
+    echo "Channel ${2} saved"
+    ;;
+  channel-remove)
+    [[ $# -ge 2 ]] || { echo "Usage: autodarts-quirks channel-remove <id>"; exit 1; }
+    quirks_channel_remove "$2"
+    echo "Channel ${2} removed"
+    ;;
+  channel-use)
+    [[ $# -ge 2 ]] || { echo "Usage: autodarts-quirks channel-use <id>"; exit 1; }
+    quirks_channel_use "$2"
+    echo "Active channel ${2} (QUIRKS_REF=$(quirks_env_get QUIRKS_REF))"
+    ;;
   -h|--help)
     cat <<'EOF'
-Usage: autodarts-quirks [list [--json]|enable <id>|disable <id>|remove <id>|update|advanced-on|advanced-off|dev-on|dev-off|follow <id> <0|1>|import <zip|git> <src> [branch]|set-branch <id> <branch>]
+Usage: autodarts-quirks [list [--json]|enable <id>|disable <id>|remove <id>|update|catalog-update|channels|channel-add <id> <name> <url>|channel-remove <id>|channel-use <id>|advanced-on|advanced-off|dev-on|dev-off|follow <id> <0|1>|import <zip|git> <src> [branch]|set-branch <id> <branch>]
 EOF
     ;;
   *)

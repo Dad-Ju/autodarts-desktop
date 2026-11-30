@@ -37,4 +37,4 @@ You can enable, disable, and remove quirks later without reinstalling the whole 
 
 ## Related
 
-Authors and package layout: [Quirks-Dev](Quirks-Dev). Start a new package from the [quirk template](https://github.com/Dad-Ju/ad-desktop-quirks). Contract file in the tree: [`quirks/README.md`](https://github.com/Dad-Ju/autodarts-desktop/blob/main/quirks/README.md).
+Authors and package layout: [Quirks-Dev](Quirks-Dev). Start a new package from the [quirk template](https://github.com/dartflight-labs/kiosk-quirks). Contract file in the tree: [`quirks/README.md`](https://github.com/dartflight-labs/ad-kiosk/blob/main/quirks/README.md).
