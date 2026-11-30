@@ -4,6 +4,7 @@
 DEFAULT_REPO_URL="https://github.com/dartflight-labs/ad-kiosk.git"
 RUNNER_STATE_DIR=/var/lib/autodarts-runner
 PENDING_MAJOR_FILE="${RUNNER_STATE_DIR}/pending-major"
+MIGRATIONS_DONE_FILE="${RUNNER_STATE_DIR}/migrations.done"
 MAJOR_ETA_MINUTES="${MAJOR_ETA_MINUTES:-15}"
 
 read_version_file() {
@@ -97,20 +98,129 @@ relink_runner() {
   done
 }
 
-run_migrations() {
-  local from="$1"
-  local to="$2"
-  local mig dir
-  dir="${INSTALL_ROOT}/migrations"
+updater_fingerprint() {
+  if [[ -f "${INSTALL_ROOT}/modules/update.sh" ]]; then
+    sha256sum "${INSTALL_ROOT}/modules/update.sh" | awk '{print $1}'
+  else
+    printf 'missing'
+  fi
+}
+
+# Ledger of applied migration basenames (one per line). Fresh setup seeds every
+# migration shipped in the tree so upgrade one-shots are skipped on new boards.
+migration_basename_list() {
+  local dir="${INSTALL_ROOT}/migrations" mig
   [[ -d "$dir" ]] || return 0
   shopt -s nullglob
   for mig in "$dir"/[0-9]*.sh; do
     [[ -f "$mig" ]] || continue
-    log "Running migration $(basename "$mig")"
-    FROM_VERSION="$from" TO_VERSION="$to" INSTALL_ROOT="$INSTALL_ROOT" \
-      KIOSK_USER="$KIOSK_USER" bash "$mig"
+    basename "$mig"
   done
   shopt -u nullglob
+}
+
+seed_migrations_done() {
+  # Only when explicitly allowed (fresh `setup`): never during major re-entry, or a
+  # failed pending run could be skipped by seeding the ledger without executing.
+  [[ "${AUTODARTS_ALLOW_MIG_SEED:-0}" == 1 ]] || return 0
+  ensure_state_dir
+  [[ -f "$MIGRATIONS_DONE_FILE" ]] && return 0
+  local tmp count
+  tmp="$(mktemp)"
+  migration_basename_list | sort -u >"$tmp"
+  count="$(wc -l <"$tmp" | tr -d ' ')"
+  install -m 0644 "$tmp" "$MIGRATIONS_DONE_FILE"
+  rm -f "$tmp"
+  log "Seeded migrations.done (${count} entries)"
+}
+
+migration_is_done() {
+  local name="$1"
+  [[ -f "$MIGRATIONS_DONE_FILE" ]] || return 1
+  grep -Fxq "$name" "$MIGRATIONS_DONE_FILE"
+}
+
+migration_mark_done() {
+  local name="$1"
+  ensure_state_dir
+  touch "$MIGRATIONS_DONE_FILE"
+  if ! grep -Fxq "$name" "$MIGRATIONS_DONE_FILE"; then
+    printf '%s\n' "$name" >>"$MIGRATIONS_DONE_FILE"
+  fi
+}
+
+# Run only migrations missing from migrations.done. Failed scripts stay pending.
+run_pending_migrations() {
+  local from="${1:-}" to="${2:-}"
+  local mig dir name rc=0
+  dir="${INSTALL_ROOT}/migrations"
+  [[ -d "$dir" ]] || return 0
+  from="${from:-$(installed_version)}"
+  to="${to:-$from}"
+  shopt -s nullglob
+  for mig in "$dir"/[0-9]*.sh; do
+    [[ -f "$mig" ]] || continue
+    name="$(basename "$mig")"
+    if migration_is_done "$name"; then
+      continue
+    fi
+    log "Running migration ${name}"
+    if FROM_VERSION="$from" TO_VERSION="$to" INSTALL_ROOT="$INSTALL_ROOT" \
+      KIOSK_USER="${KIOSK_USER:-}" ENV_FILE="${ENV_FILE:-/etc/autodarts-runner.env}" \
+      bash "$mig"; then
+      migration_mark_done "$name"
+    else
+      warn "Migration ${name} failed"
+      rc=1
+    fi
+  done
+  shopt -u nullglob
+  return "$rc"
+}
+
+# Compat name used by older docs / callers.
+run_migrations() {
+  run_pending_migrations "$@"
+}
+
+# After pull: if update.sh changed, re-exec so apply uses the new migration logic.
+# how=boot → setup.sh boot; how=cli → autodarts-update. Returns 1 when no re-exec.
+reexec_updater_if_stale() {
+  local from="$1" to="$2" how="$3"
+  local now
+  now="$(updater_fingerprint)"
+  if [[ "${AUTODARTS_UPDATER_REEXEC:-0}" == 1 ]]; then
+    return 1
+  fi
+  if [[ -z "${AUTODARTS_UPDATER_FP:-}" || "${AUTODARTS_UPDATER_FP}" == "$now" ]]; then
+    return 1
+  fi
+  log "Updater changed; re-running apply with new update.sh (${from} -> ${to})"
+  export AUTODARTS_UPDATER_REEXEC=1
+  export AUTODARTS_UPDATE_FROM="$from"
+  export AUTODARTS_UPDATE_TO="$to"
+  case "$how" in
+    cli)
+      exec "${INSTALL_ROOT}/bin/autodarts-update"
+      ;;
+    boot)
+      export RUNNER_UPDATED=1
+      exec "${INSTALL_ROOT}/setup.sh" boot
+      ;;
+    *)
+      warn "reexec_updater_if_stale: unknown how=${how}"
+      return 1
+      ;;
+  esac
+}
+
+finish_repo_update_apply() {
+  local from="${1:-${AUTODARTS_UPDATE_FROM:-}}"
+  local to="${2:-${AUTODARTS_UPDATE_TO:-}}"
+  to="${to:-$(installed_version)}"
+  from="${from:-$to}"
+  run_pending_migrations "$from" "$to" || warn "Pending migrations reported errors"
+  apply_kiosk_update_soft
 }
 
 apply_kiosk_update_soft() {
@@ -121,8 +231,24 @@ apply_kiosk_update_soft() {
     source "${INSTALL_ROOT}/modules/common.sh"
     # shellcheck source=/dev/null
     source "${INSTALL_ROOT}/modules/kiosk.sh"
+    # Tools / Editor (mousepad) and yad prompts — soft path must refresh these too.
+    if declare -F apt_install >/dev/null 2>&1; then
+      if [[ ! -x /usr/bin/mousepad ]] && package_available mousepad; then
+        apt_install mousepad || warn "mousepad install failed"
+      fi
+      if [[ ! -x /usr/bin/yad ]] && package_available yad; then
+        apt_install yad || warn "yad install failed"
+      fi
+    fi
     if declare -F install_kiosk_session >/dev/null 2>&1; then
       ROOT="$INSTALL_ROOT" install_kiosk_session || warn "install_kiosk_session during soft update failed"
+    fi
+    if [[ -f "${INSTALL_ROOT}/modules/desktop.sh" ]]; then
+      # shellcheck source=/dev/null
+      source "${INSTALL_ROOT}/modules/desktop.sh"
+      if declare -F install_desktop >/dev/null 2>&1; then
+        ROOT="$INSTALL_ROOT" install_desktop || warn "install_desktop during soft update failed"
+      fi
     fi
   fi
 }
@@ -130,7 +256,7 @@ apply_kiosk_update_soft() {
 apply_kiosk_update_major() {
   local from="$1"
   local to="$2"
-  run_migrations "$from" "$to"
+  run_pending_migrations "$from" "$to"
   # Re-enter setup idempotently with current env flags (quirks registry + core).
   if [[ -x "${INSTALL_ROOT}/setup.sh" ]]; then
     local args=(setup --user "$KIOSK_USER")
@@ -336,9 +462,21 @@ Stage it for the next reboot now?"
   return 0
 }
 
+# Shared post-pull apply for boot. Re-execs when update.sh changed so pending
+# migrations run under the new updater (avoids stale in-memory migration logic).
+apply_after_repo_pull() {
+  local before_ver="$1" after_ver="$2" how="${3:-boot}"
+  export AUTODARTS_UPDATE_FROM="$before_ver"
+  export AUTODARTS_UPDATE_TO="$after_ver"
+  reexec_updater_if_stale "$before_ver" "$after_ver" "$how" || true
+  finish_repo_update_apply "$before_ver" "$after_ver"
+}
+
 process_repo_update() {
   local before_ver after_ver bump
   before_ver="$(installed_version)"
+  : "${AUTODARTS_UPDATER_FP:=$(updater_fingerprint)}"
+  export AUTODARTS_UPDATER_FP
 
   if [[ -f "$PENDING_MAJOR_FILE" ]]; then
     # shellcheck disable=SC1090
@@ -347,6 +485,7 @@ process_repo_update() {
       log "Applying confirmed major update ${FROM_VERSION} -> ${TARGET_VERSION}"
       if pull_repo; then
         after_ver="$(installed_version)"
+        reexec_updater_if_stale "${FROM_VERSION:-$before_ver}" "$after_ver" boot || true
         apply_kiosk_update_major "${FROM_VERSION:-$before_ver}" "$after_ver"
         clear_pending_major
       else
@@ -371,19 +510,12 @@ process_repo_update() {
     same | older)
       # Still ff-only pull in case of docs-only commits without VERSION bump.
       pull_repo || true
-      apply_kiosk_update_soft
+      apply_after_repo_pull "$before_ver" "$(installed_version)" boot
       ;;
-    patch)
-      log "Soft update ${before_ver} -> ${after_ver} (patch)"
+    patch | minor)
+      log "Update ${before_ver} -> ${after_ver} (${bump}; pending migrations + soft apply)"
       pull_repo || return 1
-      apply_kiosk_update_soft
-      ;;
-    minor)
-      # Backend one-shots live in migrations/; no user confirm (unlike major / 2.x).
-      log "Minor update ${before_ver} -> ${after_ver} (migrations + soft apply)"
-      pull_repo || return 1
-      run_migrations "$before_ver" "$after_ver" || warn "Minor migrations reported errors"
-      apply_kiosk_update_soft
+      apply_after_repo_pull "$before_ver" "$after_ver" boot
       ;;
     major)
       log "Major update available ${before_ver} -> ${after_ver}"
@@ -399,6 +531,8 @@ process_repo_update_interactive() {
   local confirm_cb="${1:-}"
   local before_ver after_ver bump
   before_ver="$(installed_version)"
+  : "${AUTODARTS_UPDATER_FP:=$(updater_fingerprint)}"
+  export AUTODARTS_UPDATER_FP
 
   if [[ -f "$PENDING_MAJOR_FILE" ]]; then
     # shellcheck disable=SC1090
@@ -432,29 +566,17 @@ process_repo_update_interactive() {
   case "$bump" in
     same | older)
       pull_repo >/dev/null 2>&1 || true
-      apply_kiosk_update_soft || true
+      apply_after_repo_pull "$before_ver" "$(installed_version)" cli || true
       printf 'current %s\n' "$before_ver"
       ;;
-    patch)
-      if pull_repo && apply_kiosk_update_soft; then
-        printf 'applied %s %s %s\n' "$bump" "$before_ver" "$after_ver"
-      else
-        printf 'apply_failed %s %s %s\n' "$bump" "$before_ver" "$after_ver"
-        return 1
-      fi
-      ;;
-    minor)
+    patch | minor)
       if ! pull_repo; then
         printf 'apply_failed %s %s %s\n' "$bump" "$before_ver" "$after_ver"
         return 1
       fi
-      run_migrations "$before_ver" "$after_ver" || warn "Minor migrations reported errors"
-      if apply_kiosk_update_soft; then
-        printf 'applied %s %s %s\n' "$bump" "$before_ver" "$after_ver"
-      else
-        printf 'apply_failed %s %s %s\n' "$bump" "$before_ver" "$after_ver"
-        return 1
-      fi
+      # Re-exec replaces this process; on return we apply with current (new) code.
+      apply_after_repo_pull "$before_ver" "$after_ver" cli
+      printf 'applied %s %s %s\n' "$bump" "$before_ver" "$after_ver"
       ;;
     major)
       write_pending_major "$before_ver" "$after_ver"
@@ -567,18 +689,33 @@ boot_main() {
 
   local before after
   before="$(git_head)"
+  export AUTODARTS_UPDATER_FP="${AUTODARTS_UPDATER_FP:-$(updater_fingerprint)}"
   if [[ "${RUNNER_UPDATED:-0}" != 1 ]]; then
     if process_repo_update; then
       after="$(git_head)"
       if [[ "$before" != "$after" && "$before" != "none" ]]; then
         log "Repo updated (${before} -> ${after}); running the new boot once"
         export RUNNER_UPDATED=1
+        export AUTODARTS_UPDATER_REEXEC=1
+        export AUTODARTS_UPDATE_FROM="${AUTODARTS_UPDATE_FROM:-}"
+        export AUTODARTS_UPDATE_TO="${AUTODARTS_UPDATE_TO:-$(installed_version)}"
+        if [[ -z "${AUTODARTS_UPDATE_FROM}" ]]; then
+          AUTODARTS_UPDATE_FROM="$(
+            git -C "$INSTALL_ROOT" show 'HEAD@{1}:VERSION' 2>/dev/null | tr -d '[:space:]' || true
+          )"
+          export AUTODARTS_UPDATE_FROM
+        fi
         exec "${INSTALL_ROOT}/setup.sh" boot
       fi
     else
       log "No repo update. Continuing with the installed copy."
+      run_pending_migrations || warn "Pending migrations reported errors"
       apply_kiosk_update_soft || true
     fi
+  else
+    # Second pass with the pulled tree / new update.sh: pending ledger + soft apply.
+    log "Finishing update apply with new updater"
+    finish_repo_update_apply
   fi
   if declare -F migrate_legacy_flags_to_quirks >/dev/null 2>&1; then
     migrate_legacy_flags_to_quirks || warn "Legacy quirk flag migration failed"

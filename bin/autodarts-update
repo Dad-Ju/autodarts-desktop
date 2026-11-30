@@ -33,6 +33,15 @@ source "${INSTALL_ROOT}/modules/update.sh"
 # shellcheck source=/dev/null
 source "${INSTALL_ROOT}/modules/quirks.sh"
 
+# After pull, an older in-memory updater may re-exec this CLI so migrations /
+# soft apply run under the new update.sh.
+if [[ "${AUTODARTS_UPDATER_REEXEC:-0}" == 1 ]]; then
+  finish_repo_update_apply \
+    "${AUTODARTS_UPDATE_FROM:-$(installed_version)}" \
+    "${AUTODARTS_UPDATE_TO:-$(installed_version)}"
+  echo "applied reexec ${AUTODARTS_UPDATE_FROM:-?} ${AUTODARTS_UPDATE_TO:-$(installed_version)}"
+fi
+
 lang_is_de() {
   local lang="${LANG:-}"
   if [[ -f /etc/default/locale ]]; then
@@ -70,9 +79,16 @@ confirm_major_cli() {
 
 failed=0
 
-msg "Checking kiosk updates..." "Prüfe Kiosk-Updates..."
-status="$(process_repo_update_interactive confirm_major_cli)" || failed=1
-echo "$status"
+if [[ "${AUTODARTS_UPDATER_REEXEC:-0}" == 1 ]]; then
+  # Repo apply already done above; continue with quirks / apt / board.
+  status="applied reexec"
+else
+  export AUTODARTS_UPDATER_FP
+  AUTODARTS_UPDATER_FP="$(updater_fingerprint)"
+  msg "Checking kiosk updates..." "Prüfe Kiosk-Updates..."
+  status="$(process_repo_update_interactive confirm_major_cli)" || failed=1
+  echo "$status"
+fi
 
 if declare -F update_enabled_quirks >/dev/null 2>&1; then
   echo

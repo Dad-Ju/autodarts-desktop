@@ -205,6 +205,12 @@ setup_main() {
     log "Running first-setup quirk wizard"
     apply_wizard_selection
   fi
+  # Fresh boards: record every migration shipped in this tree as already applied
+  # so upgrade one-shots are not re-run. Existing ledgers are left alone.
+  # Not set during major re-setup — pending migrations must run first.
+  if declare -F seed_migrations_done >/dev/null 2>&1; then
+    AUTODARTS_ALLOW_MIG_SEED=1 seed_migrations_done
+  fi
   log "Installing packages"
   install_packages
   if [[ "$AX900" == 1 || "$MT7601U" == 1 || "$UVC" == 1 || "$DARTS_HUB" == 1 || ${#SETUP_QUIRKS[@]} -gt 0 ]]; then

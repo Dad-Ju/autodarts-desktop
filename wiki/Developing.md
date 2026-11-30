@@ -15,7 +15,7 @@ Hobby project — keep changes scoped, test on throwaway hardware/VMs, prefer qu
 
 GitHub slug: **`dartflight-labs/ad-kiosk`** (was `autodarts-desktop`). Quirk template: **`ad-kiosk-quirks`**. Product name: Autodarts Kiosk. On-disk paths stay `/opt/autodarts-runner` and `autodarts-*` CLIs.
 
-**Semver:** patch = soft only; **minor** may ship `migrations/` backend one-shots (no confirm); **major (2.x+)** = user-facing / breaking with confirm. Repo rename uses `migrations/001-rename-github-repo-urls.sh` on the **1.1.0** minor. Custom `--repo-url` forks are not rewritten. GitHub redirects the old repo names as a safety net.
+**Semver:** patch / minor pull then soft apply; **migrations** run only when missing from `migrations.done` (fresh setup seeds the ledger). **major (2.x+)** = user-facing / breaking with confirm. Repo rename is `migrations/001-rename-github-repo-urls.sh`. Custom `--repo-url` forks are not rewritten. GitHub redirects the old repo names as a safety net. If `modules/update.sh` changes in a pull, apply re-execs once with the new file.
 
 ## Branch / PR / release
 
@@ -75,7 +75,7 @@ Follow the checklist on [Quirks-Dev](Quirks-Dev). Prefer catalog + package over 
 - [ ] Display apply + survives login
 - [ ] Diagnostics still works if Settings is broken
 - [ ] Update from Settings (Versions → Run update) and `autodarts-update` CLI
-- [ ] Patch = soft only; minor runs `migrations/` when present; major (2.x) prompts then migrations
+- [ ] Patch/minor = pull + pending `migrations.done` entries + soft; major (2.x) prompts then pending migrations; updater re-exec when `update.sh` changes
 
 ## Safety
 

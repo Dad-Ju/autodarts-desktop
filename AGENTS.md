@@ -28,7 +28,7 @@ Zero-touch Autodarts board kiosk on Debian-family systems. Keep the install lean
 - `python/autodarts_runner/` — Settings API + config store
 - `share/ui`, `share/config` — Settings UI and schemas
 - `quirks/` — catalog + builtin packages
-- `migrations/` — **major** updates only
+- `migrations/` — numbered one-shots; `/var/lib/autodarts-runner/migrations.done` ledger (seed on fresh setup)
 - `iso/` — Linux + Windows ISO builders
 - `wiki/` — GitHub Wiki source
 - `VERSION` — `MAJOR.MINOR.PATCH`
@@ -43,7 +43,7 @@ See [wiki Layout](wiki/Layout.md).
 - No secrets in the repo
 - User-facing change → wiki (README only for why / quickstart / version) + [`CHANGELOG.md`](CHANGELOG.md) under current `VERSION / codename`
 - Wiki/docs-only change → update the page + [`wiki/CHANGELOG.md`](wiki/CHANGELOG.md)
-- **PATCH** — soft apply only. **MINOR** — may add `migrations/NNN-….sh` for backend one-shots (no user confirm). **MAJOR (2.x+)** — user-facing / breaking; confirm UX + migrations
+- **PATCH / MINOR** — pull, run migrations **missing** from `migrations.done`, soft apply; re-exec apply if `update.sh` changed. **MAJOR (2.x+)** — user-facing / breaking; confirm UX + pending migrations. Fresh setup seeds the ledger so shipped scripts are not re-run
 - Do not expand into unrelated refactors or “while I’m here” cleanups unless asked
 - Test expectations: [wiki Developing](wiki/Developing.md) — never flash unknown disks
 
