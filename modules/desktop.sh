@@ -151,6 +151,8 @@ install_desktop() {
     "${ROOT}/bin/autodarts-display" /usr/local/bin/autodarts-display
   install -m 0755 -o root -g root \
     "${ROOT}/bin/autodarts-first-setup-wizard" /usr/local/bin/autodarts-first-setup-wizard
+  install -m 0755 -o root -g root \
+    "${ROOT}/bin/autodarts-recommended-quirks" /usr/local/bin/autodarts-recommended-quirks
   cat >/etc/sudoers.d/autodarts-update <<EOF
 ${KIOSK_USER} ALL=(root) NOPASSWD: /usr/local/bin/autodarts-update
 EOF
@@ -167,6 +169,12 @@ ${KIOSK_USER} ALL=(root) NOPASSWD: /usr/local/bin/autodarts-quirks
 EOF
   chmod 0440 /etc/sudoers.d/autodarts-quirks
   visudo -cf /etc/sudoers.d/autodarts-quirks >/dev/null
+  cat >/etc/sudoers.d/autodarts-recommended-quirks <<EOF
+Defaults!/usr/local/bin/autodarts-recommended-quirks env_keep += "DISPLAY XAUTHORITY XDG_RUNTIME_DIR DBUS_SESSION_BUS_ADDRESS LANG LANGUAGE LC_ALL"
+${KIOSK_USER} ALL=(root) NOPASSWD: /usr/local/bin/autodarts-recommended-quirks
+EOF
+  chmod 0440 /etc/sudoers.d/autodarts-recommended-quirks
+  visudo -cf /etc/sudoers.d/autodarts-recommended-quirks >/dev/null
   cat >/etc/sudoers.d/autodarts-diagnostics <<EOF
 ${KIOSK_USER} ALL=(root) NOPASSWD: /usr/local/bin/autodarts-diagnostics
 EOF

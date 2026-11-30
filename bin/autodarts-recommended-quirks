@@ -1,0 +1,197 @@
+#!/bin/bash
+# First graphical session: optional Recommended Quirks checklist (yad).
+# Flag: /var/lib/autodarts-runner/recommended-quirks.done — never re-prompt.
+set -euo pipefail
+
+DONE_FLAG=/var/lib/autodarts-runner/recommended-quirks.done
+INSTALL_ROOT="${INSTALL_ROOT:-/opt/autodarts-runner}"
+ROOT="$INSTALL_ROOT"
+
+if [[ "$(id -u)" -ne 0 ]]; then
+  exec sudo -n -- "$0" "$@"
+fi
+
+[[ -f "$DONE_FLAG" ]] && exit 0
+
+# shellcheck source=/dev/null
+source "${INSTALL_ROOT}/modules/common.sh"
+# shellcheck source=/dev/null
+source "${INSTALL_ROOT}/modules/quirks.sh"
+
+ENV_FILE=/etc/autodarts-runner.env
+if [[ -f "$ENV_FILE" ]]; then
+  # shellcheck disable=SC1090
+  source "$ENV_FILE"
+fi
+resolve_kiosk_user 2>/dev/null || true
+
+if [[ -z "${DISPLAY:-}" ]]; then
+  exit 0
+fi
+if ! command -v yad >/dev/null 2>&1; then
+  exit 0
+fi
+
+sync_quirks_channel pin >/dev/null 2>&1 || true
+rec="$(quirk_recommended_file)"
+[[ -f "$rec" ]] || {
+  install -d "$(dirname "$DONE_FLAG")"
+  : >"$DONE_FLAG"
+  exit 0
+}
+
+host="$(quirk_host_arch)"
+mapfile -t rows < <(python3 - "$rec" "$host" <<'PY'
+import json, sys
+path, host = sys.argv[1], sys.argv[2]
+data = json.load(open(path, encoding="utf-8"))
+lang = (open("/etc/default/locale", encoding="utf-8").read() if True else "")
+# Prefer DE when LANG is de_*; else EN.
+import os
+locale = os.environ.get("LANG") or os.environ.get("LC_ALL") or ""
+try:
+    for line in open("/etc/default/locale", encoding="utf-8"):
+        if line.startswith("LANG="):
+            locale = line.split("=", 1)[1].strip().strip('"').strip("'")
+except OSError:
+    pass
+de = locale.startswith("de_")
+intro = (data.get("intro") or {})
+text = intro.get("de" if de else "en") or intro.get("en") or ""
+print("INTRO\t" + text.replace("\t", " ").replace("\n", " "))
+for item in data.get("items") or []:
+    qid = item.get("id") or ""
+    if not qid:
+        continue
+    arches = item.get("arches") or ["amd64", "arm64"]
+    if isinstance(arches, str):
+        arches = arches.replace(",", " ").split()
+    if arches and host not in arches:
+        continue
+    default = "TRUE" if item.get("default") else "FALSE"
+    print(f"{default}\t{qid}")
+PY
+)
+
+intro=""
+items=()
+defaults=()
+for row in "${rows[@]}"; do
+  if [[ "$row" == INTRO$'\t'* ]]; then
+    intro="${row#INTRO$'\t'}"
+    continue
+  fi
+  def="${row%%$'\t'*}"
+  qid="${row#*$'\t'}"
+  [[ -n "$qid" ]] || continue
+  # Skip unknown / already filtered by catalog arch at enable time.
+  if [[ ! -f "$(quirk_catalog_file "$qid" 2>/dev/null || true)" ]]; then
+    continue
+  fi
+  NAME_EN="$qid"
+  # shellcheck disable=SC1090
+  source "$(quirk_catalog_file "$qid")"
+  items+=("${NAME_EN:-$qid}" "$qid")
+  defaults+=("$def")
+done
+
+mark_done() {
+  install -d "$(dirname "$DONE_FLAG")"
+  : >"$DONE_FLAG"
+}
+
+if [[ ${#items[@]} -eq 0 ]]; then
+  mark_done
+  exit 0
+fi
+
+# Build yad checklist columns: checked | label | id (hidden)
+yad_args=(
+  --title="Recommended Quirks"
+  --center
+  --width=520
+  --height=360
+  --button="Skip:1"
+  --button="Open Settings:2"
+  --button="Apply:0"
+  --list
+  --checklist
+  --column=""
+  --column="Quirk"
+  --column="id":HD
+  --separator=","
+)
+[[ -n "$intro" ]] && yad_args+=(--text="$intro")
+
+i=0
+while [[ $i -lt ${#items[@]} ]]; do
+  label="${items[$i]}"
+  qid="${items[$((i + 1))]}"
+  def="${defaults[$((i / 2))]:-FALSE}"
+  yad_args+=("$def" "$label" "$qid")
+  i=$((i + 2))
+done
+
+set +e
+selection="$(yad "${yad_args[@]}" 2>/dev/null)"
+rc=$?
+set -e
+
+case "$rc" in
+  1)
+    mark_done
+    exit 0
+    ;;
+  2)
+    mark_done
+    if [[ -x /usr/local/bin/autodarts-settings ]]; then
+      run_as "${KIOSK_USER:-dartsuser}" /usr/local/bin/autodarts-settings >/dev/null 2>&1 &
+    fi
+    exit 0
+    ;;
+  0) ;;
+  *)
+    # Escape / close → treat as skip so Chrome can start
+    mark_done
+    exit 0
+    ;;
+esac
+
+need_reboot=0
+# yad checklist returns selected rows as TRUE,label,id or just id depending on version;
+# with --separator=, and hidden id column we get TRUE,Name,id per line.
+while IFS= read -r line || [[ -n "$line" ]]; do
+  [[ -z "$line" ]] && continue
+  qid=""
+  if [[ "$line" == *","* ]]; then
+    qid="${line##*,}"
+  else
+    qid="$line"
+  fi
+  qid="${qid//$'\r'/}"
+  [[ -n "$qid" && "$qid" != TRUE && "$qid" != FALSE ]] || continue
+  if enable_quirk "$qid"; then
+    REBOOT_REQUIRED=0
+    # shellcheck disable=SC1090
+    source "$(quirk_catalog_file "$qid")"
+    [[ "${REBOOT_REQUIRED:-0}" == 1 ]] && need_reboot=1
+  else
+    warn "Recommended quirk failed: ${qid}"
+  fi
+done <<<"$selection"
+
+mark_done
+
+if [[ "$need_reboot" == 1 ]]; then
+  set +e
+  yad --title="Reboot required" --center --width=420 \
+    --text="One or more quirks need a reboot to finish." \
+    --button="Reboot now:0" --button="Later:1"
+  rrc=$?
+  set -e
+  if [[ "$rrc" == 0 ]]; then
+    systemctl reboot || reboot
+  fi
+fi
+
+exit 0

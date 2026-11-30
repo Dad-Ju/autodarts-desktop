@@ -56,14 +56,15 @@ list_quirks() {
 }
 
 list_quirks_json() {
-  local id cat_ver ver en follow src name name_de summary summary_de url branch first=1
+  local id cat_ver ver en follow src name name_de summary summary_de url branch arches first=1
   printf '{'
   printf '"advanced_mode":%s,' "$(get_advanced_mode)"
   printf '"dev_mode":%s,' "$(get_quirk_dev_mode)"
+  printf '"host_arch":"%s",' "$(quirk_host_arch)"
   printf '"items":['
   for id in $(list_catalog_ids); do
     VERSION=""; SOURCE=""; NAME_EN=""; NAME_DE=""; SUMMARY_EN=""; SUMMARY_DE=""
-    SOURCE_URL=""; GIT_BRANCH=""; GIT_COMMIT=""
+    SOURCE_URL=""; GIT_BRANCH=""; GIT_COMMIT=""; ARCHES=""
     # shellcheck disable=SC1090
     source "$(quirk_catalog_file "$id")"
     cat_ver="${VERSION:-?}"
@@ -74,6 +75,7 @@ list_quirks_json() {
     summary_de="${SUMMARY_DE:-}"
     url="${SOURCE_URL:-}"
     branch="${GIT_BRANCH:-}"
+    arches="$(quirk_catalog_arches "$id")"
     ver=""; en=0; follow=0
     if [[ -f "$(quirk_state_file "$id")" ]]; then
       # shellcheck disable=SC1090
@@ -85,12 +87,14 @@ list_quirks_json() {
     fi
     [[ $first -eq 1 ]] || printf ','
     first=0
-    python3 - "$id" "$name" "$name_de" "$summary" "$summary_de" "$cat_ver" "$ver" "$en" "$follow" "$src" "$url" "$branch" <<'PY'
+    python3 - "$id" "$name" "$name_de" "$summary" "$summary_de" "$cat_ver" "$ver" "$en" "$follow" "$src" "$url" "$branch" "$arches" <<'PY'
 import json, sys
-keys = ("id", "name", "name_de", "summary", "summary_de", "catalog", "installed", "enabled", "follow", "source", "source_url", "git_branch")
+keys = ("id", "name", "name_de", "summary", "summary_de", "catalog", "installed", "enabled", "follow", "source", "source_url", "git_branch", "arches")
 vals = list(sys.argv[1:])
 vals[7] = vals[7] in ("1", "true", "yes")
 vals[8] = vals[8] in ("1", "true", "yes")
+arches = [a for a in vals[12].replace(",", " ").split() if a]
+vals[12] = arches
 print(json.dumps(dict(zip(keys, vals)), ensure_ascii=False), end="")
 PY
   done

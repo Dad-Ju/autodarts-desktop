@@ -135,12 +135,16 @@ if [[ -f /var/lib/autodarts-iso-setup.done ]]; then
   exit 0
 fi
 
+# Debian netinst preseed creates dartsuser; Pi Lite bake may not — create locked account.
 if ! id dartsuser >/dev/null 2>&1; then
-  echo "$e_user"
-  st_net="!"
-  phase="$e_user"
-  footer="$e_user"
-  hold
+  echo "creating dartsuser"
+  if ! useradd -m -s /bin/bash dartsuser; then
+    echo "$e_user"
+    st_net="!"
+    phase="$e_user"
+    footer="$e_user"
+    hold
+  fi
 fi
 
 passwd -l dartsuser || true
@@ -202,26 +206,8 @@ if [[ -f "$flags_file" ]]; then
     setup_args+=("$flag")
   done <"$flags_file"
 fi
-# First-setup quirk wizard on the console (ISO ships without quirk flags by default).
-wizard=/opt/autodarts-runner/bin/autodarts-first-setup-wizard
-if [[ -x "$wizard" ]]; then
-  if [[ "$de" -eq 1 ]]; then
-    phase="Quirk-Auswahl"
-  else
-    phase="Quirk selection"
-  fi
-  draw
-  wizard_flags="$(mktemp)"
-  if AUTODARTS_WIZARD_TTY="$tty" "$wizard" >"$wizard_flags"; then
-    while IFS= read -r flag || [[ -n "$flag" ]]; do
-      [[ -z "$flag" ]] && continue
-      setup_args+=("$flag")
-    done <"$wizard_flags"
-  fi
-  rm -f "$wizard_flags"
-  phase="$p_setup"
-  draw
-fi
+# Quirk selection moves to first graphical session (Recommended Quirks).
+# Optional bake flags from iso/kiosk.flags still apply above.
 echo "setup args: ${setup_args[*]}"
 if ! run_logged /opt/autodarts-runner/setup.sh "${setup_args[@]}"; then
   echo "$e_setup"

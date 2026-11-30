@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "intro": {
+    "en": "Optional extras for this board. You can change them later in Settings → Quirks.",
+    "de": "Optionale Extras für dieses Board. Später änderbar unter Einstellungen → Quirks."
+  },
+  "items": [
+    {
+      "id": "uvc",
+      "default": true,
+      "arches": ["amd64", "arm64"]
+    },
+    {
+      "id": "darts-hub",
+      "default": false,
+      "arches": ["amd64", "arm64"]
+    }
+  ]
+}

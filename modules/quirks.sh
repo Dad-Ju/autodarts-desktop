@@ -50,6 +50,63 @@ quirks_refresh_paths() {
 
 quirks_refresh_paths
 
+# Host arch as catalog ARCHES tokens (amd64 / arm64).
+quirk_host_arch() {
+  case "$(uname -m)" in
+    x86_64 | amd64) printf '%s' amd64 ;;
+    aarch64 | arm64) printf '%s' arm64 ;;
+    *) printf '%s' "$(uname -m)" ;;
+  esac
+}
+
+# True if ARCHES (space/comma separated) is empty (all) or contains host arch.
+quirk_arch_supported() {
+  local arches="${1:-}"
+  local host want
+  host="$(quirk_host_arch)"
+  arches="${arches//,/ }"
+  [[ -z "${arches// /}" ]] && return 0
+  for want in $arches; do
+    [[ "$want" == "$host" ]] && return 0
+  done
+  return 1
+}
+
+quirk_catalog_arches() {
+  local id="$1"
+  local cat arches="" pkg
+  cat="$(quirk_catalog_file "$id" 2>/dev/null || true)"
+  if [[ -n "$cat" && -f "$cat" ]]; then
+    arches="$(grep -E '^ARCHES=' "$cat" 2>/dev/null | tail -n 1 | cut -d= -f2- || true)"
+  fi
+  if [[ -z "${arches// /}" ]]; then
+    quirks_refresh_paths
+    for pkg in \
+      "${QUIRKS_PACKAGES_DIR}/${id}/quirk.env" \
+      "${QUIRKS_IMPORTED_DIR}/${id}/quirk.env"; do
+      if [[ -f "$pkg" ]]; then
+        arches="$(grep -E '^ARCHES=' "$pkg" 2>/dev/null | tail -n 1 | cut -d= -f2- || true)"
+        [[ -n "${arches// /}" ]] && break
+      fi
+    done
+  fi
+  printf '%s' "${arches:-amd64 arm64}"
+}
+
+quirk_recommended_file() {
+  quirks_refresh_paths
+  if [[ -f "${QUIRKS_CHANNEL_DIR}/recommended.json" ]]; then
+    printf '%s' "${QUIRKS_CHANNEL_DIR}/recommended.json"
+    return 0
+  fi
+  local root="${INSTALL_ROOT:-${ROOT:-/opt/autodarts-runner}}"
+  if [[ -f "${root}/quirks/recommended.json" ]]; then
+    printf '%s' "${root}/quirks/recommended.json"
+    return 0
+  fi
+  printf '%s' "${QUIRKS_CHANNEL_DIR}/recommended.json"
+}
+
 quirks_ensure_dirs() {
   install -d -m 0755 "$QUIRKS_STATE_DIR" "$QUIRKS_PKG_DIR" \
     "$QUIRKS_IMPORTED_DIR" "$QUIRKS_LOCAL_CATALOG" "$QUIRKS_OWNED_DIR" "$QUIRKS_CONF_D" \
@@ -432,6 +489,10 @@ if not entry:
 def q(s):
     return "'" + str(s).replace("'", "'\"'\"'") + "'"
 
+arches = entry.get("arches") or ["amd64", "arm64"]
+if isinstance(arches, str):
+    arches = arches.replace(",", " ").split()
+arches_s = " ".join(str(a) for a in arches if a) or "amd64 arm64"
 lines = [
     f"ID={entry.get('id')}",
     f"SOURCE={entry.get('source') or 'package'}",
@@ -442,6 +503,7 @@ lines = [
     f"SUMMARY_DE={q(entry.get('summary_de') or '')}",
     f"REBOOT_REQUIRED={1 if entry.get('reboot_required') else 0}",
     f"ETA_MINUTES={int(entry.get('eta_minutes') or 5)}",
+    f"ARCHES={arches_s}",
     "",
 ]
 open(dest, "w", encoding="utf-8").write("\n".join(lines))
@@ -458,27 +520,36 @@ quirk_state_file() {
 }
 
 list_catalog_ids() {
-  local f
+  local f id arches
   local -A seen=()
+  local filter_arch=1
+  # QUIRKS_LIST_ALL=1 emits every catalog id (ignore host arch).
+  [[ "${QUIRKS_LIST_ALL:-0}" == 1 ]] && filter_arch=0
   quirks_ensure_dirs
   if [[ ! -d "${QUIRKS_CHANNEL_DIR}/packages" ]]; then
     sync_quirks_channel update >/dev/null 2>&1 || sync_quirks_channel pin >/dev/null 2>&1 || true
   fi
   quirks_refresh_paths
   if [[ -n "${QUIRKS_CATALOG_JSON:-}" && -f "$QUIRKS_CATALOG_JSON" ]]; then
-    python3 - "$QUIRKS_CATALOG_JSON" <<'PY'
+    python3 - "$QUIRKS_CATALOG_JSON" "$(quirk_host_arch)" "$filter_arch" <<'PY'
 import json, sys
 data = json.load(open(sys.argv[1], encoding="utf-8"))
+host, filt = sys.argv[2], sys.argv[3] == "1"
 for q in data.get("quirks") or []:
     qid = q.get("id") or ""
-    if qid:
-        print(qid)
+    if not qid:
+        continue
+    arches = q.get("arches") or ["amd64", "arm64"]
+    if isinstance(arches, str):
+        arches = arches.replace(",", " ").split()
+    if filt and arches and host not in arches:
+        continue
+    print(qid)
 PY
   fi
   shopt -s nullglob
   for f in "${QUIRKS_CATALOG_DIR}"/*.env "${QUIRKS_LOCAL_CATALOG}"/*.env; do
     [[ -f "$f" ]] || continue
-    local id
     id="$(basename "$f" .env)"
     [[ -n "${seen[$id]:-}" ]] && continue
     seen[$id]=1
@@ -486,15 +557,22 @@ PY
     if [[ -n "${QUIRKS_CATALOG_JSON:-}" && -f "$QUIRKS_CATALOG_JSON" ]]; then
       continue
     fi
+    if [[ "$filter_arch" == 1 ]]; then
+      arches="$(grep -E '^ARCHES=' "$f" 2>/dev/null | tail -n 1 | cut -d= -f2- || true)"
+      quirk_arch_supported "${arches:-amd64 arm64}" || continue
+    fi
     printf '%s\n' "$id"
   done
   # Always include local/imported catalog overlays
   for f in "${QUIRKS_LOCAL_CATALOG}"/*.env; do
     [[ -f "$f" ]] || continue
-    local id
     id="$(basename "$f" .env)"
     [[ -n "${seen[$id]:-}" ]] && continue
     seen[$id]=1
+    if [[ "$filter_arch" == 1 ]]; then
+      arches="$(grep -E '^ARCHES=' "$f" 2>/dev/null | tail -n 1 | cut -d= -f2- || true)"
+      quirk_arch_supported "${arches:-amd64 arm64}" || continue
+    fi
     printf '%s\n' "$id"
   done
   shopt -u nullglob
@@ -663,7 +741,7 @@ quirk_fetch_remote() {
 
 enable_quirk() {
   local id="$1"
-  local cat version source url commit pkg follow=0 fetch_out got ver_file
+  local cat version source url commit pkg follow=0 fetch_out got ver_file arches
   quirks_refresh_paths
   cat="$(quirk_catalog_file "$id")"
   [[ -f "$cat" ]] || {
@@ -672,6 +750,11 @@ enable_quirk() {
   }
   # shellcheck disable=SC1090
   source "$cat"
+  arches="$(quirk_catalog_arches "$id")"
+  if ! quirk_arch_supported "$arches"; then
+    warn "Quirk ${id} is not supported on $(quirk_host_arch) (ARCHES=${arches})"
+    return 1
+  fi
   source="${SOURCE:-package}"
   [[ "$source" == "builtin" ]] && source="package"
   version="${VERSION:-0.0.0}"

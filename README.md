@@ -73,21 +73,27 @@ sudo reboot
 
 On a new board, Chrome stays on the local page until setup is saved and the board is connected. More detail: [Install](https://github.com/dartflight-labs/ad-kiosk/wiki/Install).
 
-## Installer ISO
+## Installer
 
-`iso/build-iso.sh` (Linux) and `build-iso-windows.cmd` / `iso/windows/Build-AutodartsIso.ps1` (Windows) rebuild a pinned Debian netinst with this tree embedded.
+Always use the **current** installer downloads from [Releases](https://github.com/dartflight-labs/ad-kiosk/releases) when assets are published (`ad-kiosk-*-amd64-netinst.iso`, Pi Lite image, `SHA256SUMS`). You do not need to match a particular app tag — the linked assets are the ones to flash.
 
-**Default image bakes in no quirks.** First boot runs a console quirk wizard, then setup continues. Optional build flags still exist for preseeded lab images.
+Build locally:
 
 ```bash
-./iso/build-iso.sh
+./iso/build-iso.sh              # amd64 Debian netinst (default)
+./iso/build-iso.sh --arm64      # Raspberry Pi OS Lite 64-bit image (root)
+./iso/build-iso.sh --both       # both + iso/out/SHA256SUMS
 ```
 
-Full Linux + Windows build, flash, and pin docs: [ISO Builder](https://github.com/dartflight-labs/ad-kiosk/wiki/ISO-Builder).
+Windows still builds the amd64 ISO via `build-iso-windows.cmd` / `iso/windows/Build-AutodartsIso.ps1`.
+
+**Default images bake in no quirks.** Firstboot runs core setup; on first desktop you get **Recommended Quirks**, then Chrome board setup. Optional bake flags remain for lab images.
+
+Full flash and pin docs: [ISO Builder](https://github.com/dartflight-labs/ad-kiosk/wiki/ISO-Builder).
 
 ## Quirks
 
-Extras that are not core kiosk config — USB Wi-Fi helpers, the camera bandwidth helper (UVC), Darts-Hub, and similar. Packages live in the **[kiosk-quirks](https://github.com/dartflight-labs/kiosk-quirks)** channel (`QUIRKS_URL` / `QUIRKS_REF`); pick them in the first-setup wizard, under **Tools → Settings → Quirks**, or with `autodarts-quirks`.
+Extras that are not core kiosk config — USB Wi-Fi helpers, the camera bandwidth helper (UVC), Darts-Hub, and similar. Packages live in the **[kiosk-quirks](https://github.com/dartflight-labs/kiosk-quirks)** channel (`QUIRKS_URL` / `QUIRKS_REF`); pick them on first desktop (Recommended), under **Tools → Settings → Quirks**, or with `autodarts-quirks`. Each quirk declares CPU arches; incompatible ones are hidden and cannot be enabled.
 
 Core Settings keep Play URL, board track (stable/beta), and the kiosk repo URL. Config **Export** / **Import** round-trip core settings, quirk configs, and the active quirk set (`~/Tools/export/`).
 

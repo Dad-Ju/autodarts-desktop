@@ -74,7 +74,7 @@ Options for setup:
 
 Settings are stored in /etc/autodarts-runner.env.
 Hardware quirks are tracked under /var/lib/autodarts-runner/quirks-state/.
-ISO first boot runs the quirk wizard when the image has no quirk flags.
+ISO / Pi firstboot runs core setup; Recommended Quirks appear on first desktop when the image has no quirk flags.
 EOF
 }
 

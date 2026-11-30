@@ -26,7 +26,7 @@ quirks/
 ### Package shape
 
 ```text
-quirk.env       # ID, NAME_EN/DE, SUMMARY_*, REBOOT_REQUIRED, ETA_MINUTES
+quirk.env       # ID, NAME_EN/DE, SUMMARY_*, REBOOT_REQUIRED, ETA_MINUTES, ARCHES (e.g. amd64 arm64)
 VERSION         # MAJOR.MINOR.PATCH
 install.sh      # idempotent install/upgrade (root)
 detect.sh       # optional; exit 0 if hardware looks present
@@ -73,12 +73,12 @@ Default stays pinned. For authors/testers: Advanced → developer mode, then mar
 2. Idempotent `install.sh` (+ `uninstall.sh` / `detect.sh` as needed)
 3. Optional schema for Settings
 4. Confirm enable/disable/remove via `autodarts-quirks` and Settings → Quirks
-5. Wizard discovers catalog entries — no ISO bake required for default images
+5. Catalog / Recommended Quirks discover entries — no ISO bake required for default images
 6. Optional: legacy `--flag` alias in `setup.sh` / ISO writers only if you truly need non-interactive bake
 7. Document in [Quirks](Quirks) (users) + CHANGELOG under the current `VERSION / codename`
-8. Manual test: enable on a throwaway VM/disk; Secure Boot / Ethernet caveats if drivers
+8. Manual test on **amd64 and arm64** when both are in `ARCHES`; Secure Boot / Ethernet caveats if drivers
 
-ISO **defaults** stay quirk-free. Do not bake new quirks into the default image.
+ISO **defaults** stay quirk-free. Do not bake new quirks into the default image. For mass first-desktop suggestions, edit kiosk-quirks `recommended.json` (not personal-only quirks).
 
 ## Related
 
