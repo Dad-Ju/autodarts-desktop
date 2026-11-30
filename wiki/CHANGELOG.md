@@ -6,7 +6,7 @@ When you change a wiki page, append a short entry here in the same PR. Merges to
 
 ## 2026-11-30 — 1.1.1 updater re-exec / migrations.done
 
-- [Desktop](Desktop) / [Developing](Developing) / [Layout](Layout): ledger `migrations.done` (seed on setup, run when missing); re-exec apply when `update.sh` changes
+- [Desktop](Desktop) / [Developing](Developing) / [Layout](Layout): ledger `migrations.done` (seed on setup, run when missing); re-exec apply when `update.sh` changes; soft apply masks `getty@tty1` / starts `autodarts-xsession`
 
 ## 2026-11-30 — 1.1.0 Settings / quirks channel
 

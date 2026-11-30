@@ -49,7 +49,7 @@ Board page with status bar:
 
 ## Version
 
-**1.1.1 / updater-reexec** — migration ledger + re-exec after `update.sh` changes (fixes 1.0.x soft-only hops); see [CHANGELOG](CHANGELOG.md). Prior **1.1.0 / kiosk-rename**: org [`dartflight-labs`](https://github.com/dartflight-labs), [`ad-kiosk`](https://github.com/dartflight-labs/ad-kiosk) + [`kiosk-quirks`](https://github.com/dartflight-labs/kiosk-quirks).
+**1.1.1 / updater-reexec** — migration ledger + updater re-exec, Tools/Editor soft refresh, mask ISO `getty@tty1` for X session; see [CHANGELOG](CHANGELOG.md). Prior **1.1.0** org [`dartflight-labs`](https://github.com/dartflight-labs) remotes.
 
 See [CHANGELOG.md](CHANGELOG.md) for the full notes.
 

@@ -105,8 +105,10 @@ install_kiosk_session() {
     fi
   done
 
-  # Drop legacy getty autologin + profile startx (session Type=tty breaks AnyDesk).
-  rm -f /etc/systemd/system/getty@tty1.service.d/autologin.conf
+  # Drop ISO/legacy getty on tty1 (ConditionPathExists iso-setup.done kept a
+  # console login that Conflicts with autodarts-xsession → black/text boot).
+  rm -f /etc/systemd/system/getty@tty1.service.d/autologin.conf \
+    /etc/systemd/system/getty@tty1.service.d/autodarts-setup.conf
   rmdir /etc/systemd/system/getty@tty1.service.d 2>/dev/null || true
   systemctl set-default graphical.target
 
@@ -188,9 +190,18 @@ EOF
     "$unit_src" >"$unit_dst"
   chmod 0644 "$unit_dst"
   systemctl daemon-reload
-  # Prefer our X11 unit over getty autologin on tty1 (AnyDesk needs Type=x11).
+  # Prefer our X11 unit over getty on tty1 (AnyDesk needs Type=x11). Mask so the
+  # getty generator cannot respawn tty1; stop any live getty and start X now so a
+  # soft apply mid-boot does not leave the next/current session on a text login.
   systemctl disable getty@tty1.service >/dev/null 2>&1 || true
+  systemctl mask getty@tty1.service >/dev/null 2>&1 || true
+  systemctl stop getty@tty1.service >/dev/null 2>&1 || true
   systemctl enable autodarts-xsession.service >/dev/null 2>&1 || warn "autodarts-xsession was not enabled"
+  if systemctl start autodarts-xsession.service >/dev/null 2>&1; then
+    :
+  else
+    warn "autodarts-xsession could not start yet (will retry on next graphical boot)"
+  fi
 
   # Bridge for older in-memory updaters that soft-apply this new kiosk.sh after a
   # pull but never re-exec: run any migrations missing from migrations.done.

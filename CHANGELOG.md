@@ -11,6 +11,7 @@ Format: `MAJOR.MINOR.PATCH / codename` — the codename is a short label for wha
 - After pull, if `modules/update.sh` changed, re-exec apply once so new migration logic runs (fixes 1.0.x→1.1.0 soft-only path that left `REPO_URL` / Editor behind)
 - Migration **ledger** `/var/lib/autodarts-runner/migrations.done`: fresh setup seeds all current scripts as done; updates run only missing entries
 - Soft apply refreshes Tools (Editor / mousepad) and ensures `yad`
+- Soft apply / boot: remove ISO `getty@tty1` drop-ins (`autodarts-setup.conf`), **mask** getty, stop it, and start `autodarts-xsession` (no text-login / blank seat after update)
 
 ## 1.1.0 / kiosk-rename
 
