@@ -142,7 +142,14 @@ build_amd64() {
   fi
 
   tree="${work}/iso"
-  rm -rf "$tree"
+  # A prior sudo build can leave root-owned files; amd64 does not need root.
+  if [[ -e "$tree" ]] && ! rm -rf "$tree" 2>/dev/null; then
+    echo "cannot clear ${tree} (permission denied)." >&2
+    echo "A previous sudo run left root-owned files. Fix with:" >&2
+    echo "  sudo rm -rf ${work}" >&2
+    echo "Then re-run without sudo: ./iso/build-iso.sh" >&2
+    exit 1
+  fi
   mkdir -p "$tree"
   echo "extracting netinst"
   xorriso -osirrox on -indev "$iso_src" -extract / "$tree"

@@ -24,10 +24,12 @@ GitHub Action **`installer`**:
 
 | Trigger | What happens |
 | --- | --- |
-| **Actions → installer → Run workflow** | Builds amd64 / arm64 / both. With **attach_tag** empty, uploads **Actions artifacts** (14 days) so you can flash and test first. Optionally set `attach_tag` to push onto an existing Release. |
-| **GitHub Release published** | Builds `--both`, attaches `ad-kiosk-*-amd64-netinst.iso`, `ad-kiosk-*-pi-arm64-lite.img.xz`, and `SHA256SUMS` to that Release (clobber). |
+| **Actions → installer → Run workflow** | Builds amd64 / arm64 / both. **attach_tag** empty → Actions artifacts (14 days) for testing. Set `attach_tag` (e.g. `v1.2.0`) to upload onto that Release — **drafts work**. |
+| **Any GitHub Release create / publish / prerelease** | Builds `--both` and attaches ISO + Pi `.img.xz` + `SHA256SUMS` to that tag (clobber). Applies to **drafts**, **prereleases**, and full releases — including small patch tags (`v1.2.1`). |
 
-Preferred loop: run workflow → download artifacts → test VM/SD → publish a Release (or re-run with `attach_tag`) so assets land automatically.
+**Draft vs published:** on GitHub, a Release can be a **draft** (private to maintainers) or **published** (public). “Published” is not a separate product channel — it is the draft→live (or create-as-live) state. Drafts can already hold assets; create a draft Release for a tag, wait for CI attach, test the private download links, then Publish when ready.
+
+Preferred loop: create **draft** Release for the tag → CI attaches → test → Publish (may rebuild once more on publish). Or: dispatch with empty attach → test artifacts → dispatch with `attach_tag` / publish.
 
 ## When maintainers rebuild
 

@@ -1,4 +1,5 @@
-# Build installer artifacts for testing (workflow_dispatch) or attach on Release publish.
+# Build installer artifacts for testing (workflow_dispatch) or attach to any Release
+# (draft, prerelease, or full publish) — including patch tags like v1.2.1.
 name: installer
 
 on:
@@ -13,16 +14,18 @@ on:
           - both
         default: amd64
       attach_tag:
-        description: Optional existing release tag to upload to (empty = Actions artifacts only, for testing)
+        description: Existing release tag to upload to (draft OK). Empty = Actions artifacts only.
         type: string
         required: false
         default: ""
   release:
-    types: [published]
+    # created = draft or immediate release; published = draft→live or non-draft create;
+    # prereleased = marked pre-release. Any of these get installers attached.
+    types: [created, published, prereleased]
 
 concurrency:
-  group: installer-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
-  cancel-in-progress: false
+  group: installer-${{ github.workflow }}-${{ github.event.release.tag_name || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: write
