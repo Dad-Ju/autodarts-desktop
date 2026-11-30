@@ -10,7 +10,7 @@
 
 - [ ] Installer rebuild required (`iso/` / firstboot / bootstrap that ships on the image)
 
-When checked: after merge, test via **Actions → installer** (artifacts only), then publish a Release so CI attaches amd64 ISO + Pi `.img.xz` + `SHA256SUMS` automatically. Users always download the **current** assets — not “the ISO from tag X”.
+When checked: after merge, **Actions → installer** (build + test artifacts), then attach with `attach_tag` or publish a Release. Releases **without** `iso/` changes reuse prior installer files (no rebuild). Users always download the **current** assets.
 
 ## Tested
 

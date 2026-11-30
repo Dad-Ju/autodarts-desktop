@@ -11,7 +11,7 @@ Format: `MAJOR.MINOR.PATCH / codename` — the codename is a short label for wha
 - Arch-gated quirks (`ARCHES` in catalog / `quirk.env`); enable refused on mismatch (e.g. ax900 / swiftshader = amd64 only)
 - First-desktop **Recommended Quirks** (`autodarts-recommended-quirks` + `recommended.json` from kiosk-quirks); no TTY quirk wizard on ISO firstboot
 - Installer builder: default amd64 Debian netinst; `--arm64` Raspberry Pi OS Lite 64-bit image; `--both` + `iso/out/SHA256SUMS`
-- CI **`installer`** workflow: `workflow_dispatch` artifacts for testing; auto-attach ISO + Pi `.img.xz` + `SHA256SUMS` on Release publish
+- CI **`installer`** workflow: manual build for testing; on Release, rebuild only if `iso/` changed, otherwise reuse prior installer assets
 - PR template checkbox when an installer rebuild must be published; wiki criteria; Releases/README always link **current** installer assets
 
 ### Changed

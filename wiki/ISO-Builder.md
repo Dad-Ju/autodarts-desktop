@@ -24,12 +24,12 @@ GitHub Action **`installer`**:
 
 | Trigger | What happens |
 | --- | --- |
-| **Actions → installer → Run workflow** | Builds amd64 / arm64 / both. **attach_tag** empty → Actions artifacts (14 days) for testing. Set `attach_tag` (e.g. `v1.2.0`) to upload onto that Release — **drafts work**. |
-| **Any GitHub Release create / publish / prerelease** | Builds `--both` and attaches ISO + Pi `.img.xz` + `SHA256SUMS` to that tag (clobber). Applies to **drafts**, **prereleases**, and full releases — including small patch tags (`v1.2.1`). |
+| **Actions → installer → Run workflow** | **Always builds** (for testing or forced rebuild). Empty **attach_tag** → Actions artifacts (14 days). Set `attach_tag` to upload onto that Release (**drafts OK**). |
+| **GitHub Release create / publish / prerelease** | Compares `iso/` to the last Release that already has an installer. **Unchanged → re-attach those same files** (no rebuild). **Changed (or first installer ever) → build `--both` and attach.** |
 
-**Draft vs published:** on GitHub, a Release can be a **draft** (private to maintainers) or **published** (public). “Published” is not a separate product channel — it is the draft→live (or create-as-live) state. Drafts can already hold assets; create a draft Release for a tag, wait for CI attach, test the private download links, then Publish when ready.
+So small app tags (`v1.2.1`) without `iso/` edits do **not** spend CI rebuilding ISOs; they just carry the current installer bits. Rebuild only when the image content actually changes (or you force via Actions).
 
-Preferred loop: create **draft** Release for the tag → CI attaches → test → Publish (may rebuild once more on publish). Or: dispatch with empty attach → test artifacts → dispatch with `attach_tag` / publish.
+**Draft vs published:** a Release is **draft** (maintainers only) or **published** (public). Drafts can hold assets. Preferred loop when `iso/` changed: dispatch build → test artifacts → `attach_tag` onto a draft → Publish.
 
 ## When maintainers rebuild
 
