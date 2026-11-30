@@ -1,0 +1,220 @@
+# Installers: build only when needed (manual or iso/ changed). App releases without
+# iso/ changes re-attach the previous assets — no rebuild.
+name: installer
+
+on:
+  workflow_dispatch:
+    inputs:
+      arches:
+        description: Which artifacts to build
+        type: choice
+        options:
+          - amd64
+          - arm64
+          - both
+        default: both
+      attach_tag:
+        description: Release tag to upload to (draft OK). Empty = Actions artifacts only.
+        type: string
+        required: false
+        default: ""
+      force_rebuild:
+        description: Always rebuild (ignore iso/ diff). For testing or pin bumps already merged.
+        type: boolean
+        default: true
+  release:
+    # Draft create / publish / prerelease — decide rebuild vs reuse below.
+    types: [created, published, prereleased]
+
+concurrency:
+  group: installer-${{ github.workflow }}-${{ github.event.release.tag_name || inputs.attach_tag || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  decide:
+    name: decide rebuild or reuse
+    runs-on: ubuntu-latest
+    outputs:
+      action: ${{ steps.d.outputs.action }}
+      tag: ${{ steps.d.outputs.tag }}
+      args: ${{ steps.d.outputs.args }}
+      source_tag: ${{ steps.d.outputs.source_tag }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Decide
+        id: d
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          ATTACH_TAG: ${{ inputs.attach_tag }}
+          ARCHES: ${{ inputs.arches }}
+          FORCE: ${{ inputs.force_rebuild }}
+        run: |
+          set -euo pipefail
+
+          trim() {
+            local s="$1"
+            s="${s#"${s%%[![:space:]]*}"}"
+            s="${s%"${s##*[![:space:]]}"}"
+            printf '%s' "$s"
+          }
+
+          args="--both"
+          case "${ARCHES:-both}" in
+            amd64) args="" ;;
+            arm64) args="--arm64" ;;
+            both) args="--both" ;;
+          esac
+
+          if [[ "$EVENT" == "workflow_dispatch" ]]; then
+            tag="$(trim "${ATTACH_TAG:-}")"
+            echo "action=build" >>"$GITHUB_OUTPUT"
+            echo "args=$args" >>"$GITHUB_OUTPUT"
+            echo "tag=$tag" >>"$GITHUB_OUTPUT"
+            echo "source_tag=" >>"$GITHUB_OUTPUT"
+            echo "dispatch: build (force=${FORCE:-true}) attach_tag=${tag:-<artifacts>}"
+            exit 0
+          fi
+
+          tag="$RELEASE_TAG"
+          echo "tag=$tag" >>"$GITHUB_OUTPUT"
+          echo "args=--both" >>"$GITHUB_OUTPUT"
+
+          # Previous release (by date) that already has an amd64 installer asset.
+          mapfile -t tags < <(gh release list --limit 50 --json tagName,isDraft,createdAt \
+            --jq 'sort_by(.createdAt) | reverse | .[].tagName')
+          source=""
+          for t in "${tags[@]}"; do
+            [[ "$t" == "$tag" ]] && continue
+            if gh release view "$t" --json assets --jq '.assets[].name' \
+              | grep -qE '^ad-kiosk-.*-amd64-netinst\.iso$'; then
+              source="$t"
+              break
+            fi
+          done
+          echo "source_tag=$source" >>"$GITHUB_OUTPUT"
+
+          need_build=0
+          if [[ -z "$source" ]]; then
+            echo "no prior installer release → build"
+            need_build=1
+          else
+            # Compare iso/ between source tag and this release tag.
+            if ! git rev-parse "$source" >/dev/null 2>&1; then
+              echo "cannot resolve $source → build"
+              need_build=1
+            elif git diff --quiet "$source" "$tag" -- iso/; then
+              echo "iso/ unchanged vs $source → reuse assets"
+              need_build=0
+            else
+              echo "iso/ changed vs $source → build"
+              need_build=1
+            fi
+          fi
+
+          if [[ "$need_build" == 1 ]]; then
+            echo "action=build" >>"$GITHUB_OUTPUT"
+          else
+            echo "action=reuse" >>"$GITHUB_OUTPUT"
+          fi
+
+  build:
+    name: build installers
+    needs: decide
+    if: needs.decide.outputs.action == 'build'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install build deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xorriso isolinux syslinux-common \
+            cpio gzip xz-utils curl python3 fdisk mount
+
+      - name: Build
+        run: |
+          set -euo pipefail
+          ./iso/build-iso.sh ${{ needs.decide.outputs.args }}
+          rm -f iso/out/ad-kiosk-*-pi-arm64-lite.img
+          ver="$(tr -d '[:space:]' <VERSION)"
+          (
+            cd iso/out
+            : >SHA256SUMS
+            shopt -s nullglob
+            for f in "ad-kiosk-${ver}-amd64-netinst.iso" "ad-kiosk-${ver}-pi-arm64-lite.img.xz"; do
+              [[ -f "$f" ]] || continue
+              sha256sum "$f" >>SHA256SUMS
+            done
+            ls -lh
+            cat SHA256SUMS
+          )
+
+      - name: Upload Actions artifacts (for testing)
+        if: needs.decide.outputs.tag == ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: ad-kiosk-installers
+          path: |
+            iso/out/ad-kiosk-*-amd64-netinst.iso
+            iso/out/ad-kiosk-*-pi-arm64-lite.img.xz
+            iso/out/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Attach to GitHub Release
+        if: needs.decide.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.decide.outputs.tag }}
+        run: |
+          set -euo pipefail
+          mapfile -t files < <(find iso/out -maxdepth 1 -type f \( \
+            -name 'ad-kiosk-*-amd64-netinst.iso' \
+            -o -name 'ad-kiosk-*-pi-arm64-lite.img.xz' \
+            -o -name 'SHA256SUMS' \) | sort)
+          [[ ${#files[@]} -gt 0 ]] || {
+            echo "no installer files to upload" >&2
+            exit 1
+          }
+          gh release upload "$TAG" "${files[@]}" --clobber
+          echo "uploaded freshly built installers to ${TAG}"
+
+  reuse:
+    name: reuse prior installers
+    needs: decide
+    if: needs.decide.outputs.action == 'reuse'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Copy assets from prior release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.decide.outputs.tag }}
+          SOURCE: ${{ needs.decide.outputs.source_tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p iso/out
+          # Download only installer-shaped assets (keep original filenames + checksums).
+          mapfile -t names < <(gh release view "$SOURCE" --json assets --jq '.assets[].name' \
+            | grep -E '^(ad-kiosk-.*-amd64-netinst\.iso|ad-kiosk-.*-pi-arm64-lite\.img\.xz|SHA256SUMS)$' || true)
+          [[ ${#names[@]} -gt 0 ]] || {
+            echo "source release ${SOURCE} has no installer assets" >&2
+            exit 1
+          }
+          (
+            cd iso/out
+            for n in "${names[@]}"; do
+              gh release download "$SOURCE" -p "$n" --clobber
+            done
+            ls -lh
+          )
+          gh release upload "$TAG" iso/out/* --clobber
+          echo "reused installers from ${SOURCE} → ${TAG} (no rebuild; iso/ unchanged)"

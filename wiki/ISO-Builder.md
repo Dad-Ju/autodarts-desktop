@@ -1,37 +1,74 @@
 # ISO Builder
 
-[Home](Home) · [Install](Install) · [Quirks](Quirks)
+[Home](Home) · [Install](Install) · [Quirks](Quirks) · [Developing](Developing)
 
-One page for Linux and Windows. Both builders **produce an ISO** with this tree embedded. By default they do **not** bake quirk flags — first boot runs the quirk wizard, then `setup.sh`.
+One page for Linux (amd64 ISO + Pi image) and Windows (amd64 ISO). Builders produce **slim bootstrap** installers: firstboot + `kiosk.flags` + preseed — **not** the full kiosk tree. Firstboot clones `--repo-url` and runs `setup.sh`. **Recommended Quirks** appear on the first graphical session.
 
 ## What you get
 
-- Debian 13 netinst (pinned in `iso/debian-netinst.pin`), hybrid ISO under `iso/out/`
-- Installer asks language, keyboard, disk to erase, root password
-- Creates locked `dartsuser` for the screen; time zone Europe/Berlin
-- Default `iso/kiosk.flags` mainly carries `--repo-url` (public Dad-Ju remote unless you override)
-- Optional bake flags (`--ax900`, `--mt7601u`, `--uvc`, `--darts-hub`, `--beta`, `--repo-url`) for preseeded lab images only
+| Artifact | Base | Output |
+| --- | --- | --- |
+| amd64 PC | Debian netinst (pinned in `iso/debian-netinst-amd64.pin`) | `iso/out/ad-kiosk-<ver>-amd64-netinst.iso` |
+| Raspberry Pi 4/5 | Raspberry Pi OS Lite 64-bit (`iso/raspios-lite-arm64.pin`) | `iso/out/ad-kiosk-<ver>-pi-arm64-lite.img[.xz]` |
+| Checksums | — | `iso/out/SHA256SUMS` |
 
-`iso/cache/`, `iso/work/`, and `iso/out/` stay out of git.
+**On the medium:** `preseed.cfg`, `late.sh`, `firstboot.sh`, service unit, `kiosk.flags` (default `--repo-url` → `dartflight-labs/ad-kiosk`).
+
+- Optional bake flags (`--ax900`, `--mt7601u`, `--uvc`, `--darts-hub`, `--beta`, `--repo-url`) for lab images
+- `iso/cache/`, `iso/work/`, and `iso/out/` stay out of git
+- Rebuild installers when `iso/` bootstrap changes — not for ordinary app commits (firstboot always pulls current repo)
+
+**Users:** always download the **current** installer assets from Releases (or build locally). You do not need to know which git tag first shipped an ISO.
+
+## CI (test, then release)
+
+GitHub Action **`installer`**:
+
+| Trigger | What happens |
+| --- | --- |
+| **Actions → installer → Run workflow** | **Always builds** (for testing or forced rebuild). Empty **attach_tag** → Actions artifacts (14 days). Set `attach_tag` to upload onto that Release (**drafts OK**). |
+| **GitHub Release create / publish / prerelease** | Compares `iso/` to the last Release that already has an installer. **Unchanged → re-attach those same files** (no rebuild). **Changed (or first installer ever) → build `--both` and attach.** |
+
+So small app tags (`v1.2.1`) without `iso/` edits do **not** spend CI rebuilding ISOs; they just carry the current installer bits. Rebuild only when the image content actually changes (or you force via Actions).
+
+**Draft vs published:** a Release is **draft** (maintainers only) or **published** (public). Drafts can hold assets. Preferred loop when `iso/` changed: dispatch build → test artifacts → `attach_tag` onto a draft → Publish.
+
+## When maintainers rebuild
+
+Rebuild and publish when a PR checks **Installer rebuild required** (see PR template), typically:
+
+- Changes under `iso/` (preseed, firstboot, pins, Pi bake, late.sh)
+- Session/bootstrap that ships on the installer (firstboot contract, getty↔xsession on the image)
+- Pin bumps (new Debian / Pi OS Lite point release)
+
+**Do not** rebuild for Settings-only, quirks-catalog, soft migrations, or docs-only. Publishing a Release (or dispatch + `attach_tag`) refreshes the **current** installer assets via CI.
+
+Verify:
+
+```bash
+cd iso/out && sha256sum -c SHA256SUMS
+```
 
 ## Linux
 
-Needs `curl`, `xorriso` (Debian `xorriso` / Arch `libisoburn`), `gzip`, `cpio`, `sha256sum`, `python3`.
+Needs `curl`, `xorriso` (Debian `xorriso` / Arch `libisoburn`), `gzip`, `cpio`, `sha256sum`, `python3`. Pi bake also needs `xz`, `losetup`, and **root**.
 
 ```bash
-./iso/build-iso.sh
+./iso/build-iso.sh              # amd64 only
+./iso/build-iso.sh --arm64      # Pi Lite image only
+./iso/build-iso.sh --both       # both + SHA256SUMS
 ./iso/build-iso.sh --repo-url https://github.com/YOUR/fork.git
 # Preseed quirks only when you intentionally want them baked in:
-./iso/build-iso.sh --uvc --darts-hub --ax900
+./iso/build-iso.sh --uvc --darts-hub
 ```
 
-Flash (check the device with `lsblk` first):
+Flash amd64 (check the device with `lsblk` first):
 
 ```bash
-sudo dd if=iso/out/autodarts-13.8.0-amd64-netinst.iso of=/dev/sdX bs=4M conv=fsync status=progress
+sudo dd if=iso/out/ad-kiosk-*-amd64-netinst.iso of=/dev/sdX bs=4M conv=fsync status=progress
 ```
 
-Exact ISO name follows the Debian pin (example above for `debian-13.8.0-amd64-netinst.iso`).
+Flash Pi with [Raspberry Pi Imager](https://www.raspberrypi.com/software/) (custom image) or `dd` the `.img` / `.img.xz`.
 
 ## Windows
 
@@ -41,32 +78,26 @@ No WSL required. Double-click `build-iso-windows.cmd`, or:
 powershell -ExecutionPolicy Bypass -File .\iso\windows\Build-AutodartsIso.ps1 -Gui
 ```
 
-Pinned `xorriso` tools land in `iso/windows/tools/` on first run (`iso/windows/tools.pin`). The GUI can build and optionally flash USB (admin once; removable disks by default). CLI examples:
-
-```powershell
-.\Build-AutodartsIso.ps1
-.\Build-AutodartsIso.ps1 -ListDrives
-.\Build-AutodartsIso.ps1 -SkipBuild -FlashDrive 1
-```
-
-Same output path: `iso/out/`.
+Pinned `xorriso` tools land in `iso/windows/tools/` on first run (`iso/windows/tools.pin`). Produces the **amd64** ISO under `iso/out/`. Pi images are Linux-only for now.
 
 ## First boot
 
-1. UEFI boot; Secure Boot off if you will load out-of-tree drivers (UVC, AX900).
-2. Internet required (Ethernet recommended if AX900/MT7601U will be the only Wi-Fi).
-3. Disk you select is erased.
-4. Console **quirk wizard** runs when the image has no quirk flags, then setup.
-5. Progress / failures: `/var/log/autodarts-firstboot.log`. Reboot retries. Ctrl+Alt+F2 for a root shell.
+1. UEFI (PC) or SD boot (Pi). Secure Boot off if you will load out-of-tree drivers (UVC, AX900).
+2. Internet required (Ethernet recommended if a USB Wi-Fi quirk will be the only NIC).
+3. Disk / card you select is erased (Debian installer) or already the flashed Pi image.
+4. Console firstboot: network → apt → **git clone `--repo-url`** → `setup.sh` → reboot.
+5. First desktop: **Recommended Quirks** (yad) → then Chrome board page (`3180`).
+6. Progress / failures: `/var/log/autodarts-firstboot.log`. Reboot retries. Ctrl+Alt+F2 for a root shell.
 
-Existing Debian without the ISO: `sudo ./setup.sh --wizard` — see [Install](Install).
+Existing Debian / Pi OS without the installer: `sudo ./setup.sh` — see [Install](Install). Optional `--wizard` remains for TTY quirk pick on existing installs.
 
-## Newer Debian netinst
+## Newer base images
 
-Edit only `iso/debian-netinst.pin` (`file`, `sha256` from Debian’s published `SHA256SUMS`, `url`). A new major suite also needs `d-i mirror/suite` in `iso/preseed.cfg`. Rebuild with the same command as before.
+- amd64: edit `iso/debian-netinst-amd64.pin` (`file`, `sha256` from Debian’s `SHA256SUMS`, `url`). Keep `iso/debian-netinst.pin` in sync for Windows. A new major suite also needs `d-i mirror/suite` in `iso/preseed.cfg`.
+- Pi: edit `iso/raspios-lite-arm64.pin` from the published `.sha256` on downloads.raspberrypi.com. Prefer a Lite release on the same Debian major as the amd64 pin when practical.
 
 ## Related
 
 - [Settings](Settings) — manage quirks after install
 - [Quirks](Quirks) — what each builtin does
-- [Developing](Developing) — how to test an ISO safely
+- [Developing](Developing) — how to test an installer safely

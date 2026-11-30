@@ -1,0 +1,6 @@
+# Pinned Debian amd64 netinst. build-iso.sh refuses to run if the published
+# SHA256SUMS line for this file does not match. Change this on purpose
+# when moving to a newer point release.
+file=debian-13.8.0-amd64-netinst.iso
+sha256=3770c7a54890f7574a68a8b402e553806a81d6bccfb379554caad3a9a857931e
+url=https://cdimage.debian.org/debian-cd/13.8.0/amd64/iso-cd

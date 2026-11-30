@@ -56,20 +56,26 @@ CI job **`quality`** runs ShellCheck, shfmt, Ruff, and Prettier on every PR. For
 3. Reboot if drivers/session files changed
 4. Check board page → play handoff, desktop icons, status bar, Settings
 
-### ISO path
+### ISO / Pi image path
 
-1. `./iso/build-iso.sh` (or Windows GUI) — default = no quirks baked
-2. Flash a **spare** USB / use a VM disk you can wipe
-3. Confirm wizard → setup → `/var/log/autodarts-firstboot.log`
-4. Enable quirks in wizard or Settings; confirm Secure Boot / Ethernet expectations
+1. `./iso/build-iso.sh` (amd64) or `--arm64` / `--both` — default = no quirks baked
+2. Flash a **spare** USB / SD / use a VM disk you can wipe
+3. Confirm firstboot → setup → `/var/log/autodarts-firstboot.log`
+4. First desktop Recommended Quirks (or Settings); confirm Secure Boot / Ethernet expectations
+5. Test matrix: **amd64 VM** and **arm64** (Pi or cloud runner) when touching quirks or installers
+
+### When to rebuild installers
+
+See [ISO-Builder](ISO-Builder). PR template checkbox **Installer rebuild required** is for maintainers; users always use **current** Release assets. Test with **Actions → installer** (artifacts), then publish a Release so CI attaches files automatically.
 
 ### Quirk-only change
 
-Follow the checklist on [Quirks-Dev](Quirks-Dev). Prefer catalog + package over new ISO defaults.
+Follow the checklist on [Quirks-Dev](Quirks-Dev). Prefer catalog + package over new ISO defaults. Set `ARCHES=` in `quirk.env`.
 
-## Manual test matrix (v1.0.0)
+## Manual test matrix
 
-- [ ] Fresh ISO → quirk wizard → enable `uvc` + `darts-hub`
+- [ ] Fresh ISO → firstboot → Recommended Quirks → enable `uvc` + optional `darts-hub`
+- [ ] On arm64, `ax900` / `chromium-swiftshader` are absent / enable fails
 - [ ] Settings Advanced off vs on (import / branch controls hidden when off)
 - [ ] Config export / import
 - [ ] Display apply + survives login

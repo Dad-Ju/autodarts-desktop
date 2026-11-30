@@ -24,4 +24,8 @@ fi
 if [ -x /usr/local/bin/autodarts-anydesk ]; then
   /usr/local/bin/autodarts-anydesk &
 fi
+# Recommended Quirks oneshot (before Chrome); flag skips after first run.
+if [ -x /usr/local/bin/autodarts-recommended-quirks ]; then
+  /usr/local/bin/autodarts-recommended-quirks || true
+fi
 /usr/local/bin/autodarts-chrome &

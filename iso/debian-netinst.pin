@@ -1,4 +1,4 @@
-# Pinned Debian netinst. build-iso.sh refuses to run if the published
+# Pinned Debian amd64 netinst. build-iso.sh refuses to run if the published
 # SHA256SUMS line for this file does not match. Change this on purpose
 # when moving to a newer point release.
 file=debian-13.8.0-amd64-netinst.iso

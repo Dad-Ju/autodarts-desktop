@@ -1,0 +1,6 @@
+# Pinned Raspberry Pi OS Lite 64-bit. build-iso.sh --arm64 / --both refuses
+# to run if the published .sha256 does not match. Change on purpose when moving
+# to a newer point release (prefer same Debian major as amd64 netinst when practical).
+file=2026-11-30-raspios-trixie-arm64-lite.img.xz
+sha256=a1237f5d966949f753d3aa645f3470beeabe7a392e647e6479b50aae33ed809d
+url=https://downloads.raspberrypi.com/raspios_lite_arm64/images/raspios_lite_arm64-2026-11-30
