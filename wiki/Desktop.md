@@ -44,6 +44,7 @@ GUI prompts use **yad** through `autodarts-dialog` (opens centered). Diagnostics
 
 Root [`VERSION`](https://github.com/dartflight-labs/ad-kiosk/blob/main/VERSION) is `MAJOR.MINOR.PATCH`. On boot, `setup.sh boot`:
 
+- Session unit: `autodarts-xsession.service` (logind `Type=x11`). Soft apply **masks** `getty@tty1` (ISO drop-ins removed) and starts the X session so tty1 is not left on a text login.
 - **PATCH / MINOR** — checkout; run any [`migrations/`](https://github.com/dartflight-labs/ad-kiosk/tree/main/migrations) **missing** from `/var/lib/autodarts-runner/migrations.done`; soft apply. Fresh setup **seeds** the ledger so shipped scripts are skipped on new boards. If `update.sh` changed in the pull, apply re-execs once under the new updater.
 - **MAJOR (2.x+)** — pending flag; confirm in Settings (or boot dialog); next reboot runs pending migrations then full setup
 - Then update enabled quirks and the Autodarts board
