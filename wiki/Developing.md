@@ -66,7 +66,7 @@ CI job **`quality`** runs ShellCheck, shfmt, Ruff, and Prettier on every PR. For
 
 ### When to rebuild installers
 
-See [ISO-Builder](ISO-Builder). PR template checkbox **Installer rebuild required** is for maintainers; users always use **current** Release assets.
+See [ISO-Builder](ISO-Builder). PR template checkbox **Installer rebuild required** is for maintainers; users always use **current** Release assets. Test with **Actions → installer** (artifacts), then publish a Release so CI attaches files automatically.
 
 ### Quirk-only change
 

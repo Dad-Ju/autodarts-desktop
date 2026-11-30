@@ -18,6 +18,17 @@ One page for Linux (amd64 ISO + Pi image) and Windows (amd64 ISO). Builders **pr
 
 **Users:** always download the **current** installer assets from Releases (or build locally). You do not need to know which git tag first shipped an ISO.
 
+## CI (test, then release)
+
+GitHub Action **`installer`**:
+
+| Trigger | What happens |
+| --- | --- |
+| **Actions → installer → Run workflow** | Builds amd64 / arm64 / both. With **attach_tag** empty, uploads **Actions artifacts** (14 days) so you can flash and test first. Optionally set `attach_tag` to push onto an existing Release. |
+| **GitHub Release published** | Builds `--both`, attaches `ad-kiosk-*-amd64-netinst.iso`, `ad-kiosk-*-pi-arm64-lite.img.xz`, and `SHA256SUMS` to that Release (clobber). |
+
+Preferred loop: run workflow → download artifacts → test VM/SD → publish a Release (or re-run with `attach_tag`) so assets land automatically.
+
 ## When maintainers rebuild
 
 Rebuild and publish when a PR checks **Installer rebuild required** (see PR template), typically:
@@ -26,7 +37,7 @@ Rebuild and publish when a PR checks **Installer rebuild required** (see PR temp
 - Session/bootstrap that ships on the installer (firstboot contract, getty↔xsession on the image)
 - Pin bumps (new Debian / Pi OS Lite point release)
 
-**Do not** rebuild for Settings-only, quirks-catalog, soft migrations, or docs-only. After a rebuild, upload artifacts so the **current** Release/README links stay valid and refresh `SHA256SUMS`.
+**Do not** rebuild for Settings-only, quirks-catalog, soft migrations, or docs-only. Publishing a Release (or dispatch + `attach_tag`) refreshes the **current** installer assets via CI.
 
 Verify:
 

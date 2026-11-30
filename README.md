@@ -75,7 +75,7 @@ On a new board, Chrome stays on the local page until setup is saved and the boar
 
 ## Installer
 
-Always use the **current** installer downloads from [Releases](https://github.com/dartflight-labs/ad-kiosk/releases) when assets are published (`ad-kiosk-*-amd64-netinst.iso`, Pi Lite image, `SHA256SUMS`). You do not need to match a particular app tag — the linked assets are the ones to flash.
+Always use the **current** installer downloads from [Releases](https://github.com/dartflight-labs/ad-kiosk/releases) when assets are published (`ad-kiosk-*-amd64-netinst.iso`, Pi Lite `.img.xz`, `SHA256SUMS`). You do not need to match a particular app tag — the linked assets are the ones to flash. Publishing a Release runs CI to attach those files; use **Actions → installer** first for test artifacts.
 
 Build locally:
 
@@ -89,7 +89,7 @@ Windows still builds the amd64 ISO via `build-iso-windows.cmd` / `iso/windows/Bu
 
 **Default images bake in no quirks.** Firstboot runs core setup; on first desktop you get **Recommended Quirks**, then Chrome board setup. Optional bake flags remain for lab images.
 
-Full flash and pin docs: [ISO Builder](https://github.com/dartflight-labs/ad-kiosk/wiki/ISO-Builder).
+Full flash, CI, and pin docs: [ISO Builder](https://github.com/dartflight-labs/ad-kiosk/wiki/ISO-Builder).
 
 ## Quirks
 
