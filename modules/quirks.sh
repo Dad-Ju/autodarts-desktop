@@ -259,7 +259,8 @@ quirks_channel_use() {
   local id="$1"
   local url
   quirks_channels_ensure
-  url="$(python3 - "$QUIRKS_CHANNELS_FILE" "$id" <<'PY'
+  url="$(
+    python3 - "$QUIRKS_CHANNELS_FILE" "$id" <<'PY'
 import json, sys
 path, cid = sys.argv[1], sys.argv[2]
 with open(path, encoding="utf-8") as f:
@@ -271,7 +272,7 @@ for c in data.get("channels", []):
 else:
   raise SystemExit(f"unknown channel {cid}")
 PY
-)"
+  )"
   [[ -n "$url" ]] || {
     warn "unknown channel ${id}"
     return 1

@@ -17,11 +17,11 @@ is_legacy_kiosk_repo_url() {
   u="${u%/}"
   case "$u" in
     https://github.com/Dad-Ju/autodarts-desktop | http://github.com/Dad-Ju/autodarts-desktop | \
-    https://www.github.com/Dad-Ju/autodarts-desktop | git@github.com:Dad-Ju/autodarts-desktop | \
-    ssh://git@github.com/Dad-Ju/autodarts-desktop | \
-    https://github.com/Dad-Ju/autodarts-kiosk | http://github.com/Dad-Ju/autodarts-kiosk | \
-    https://www.github.com/Dad-Ju/autodarts-kiosk | git@github.com:Dad-Ju/autodarts-kiosk | \
-    ssh://git@github.com/Dad-Ju/autodarts-kiosk)
+      https://www.github.com/Dad-Ju/autodarts-desktop | git@github.com:Dad-Ju/autodarts-desktop | \
+      ssh://git@github.com/Dad-Ju/autodarts-desktop | \
+      https://github.com/Dad-Ju/autodarts-kiosk | http://github.com/Dad-Ju/autodarts-kiosk | \
+      https://www.github.com/Dad-Ju/autodarts-kiosk | git@github.com:Dad-Ju/autodarts-kiosk | \
+      ssh://git@github.com/Dad-Ju/autodarts-kiosk)
       return 0
       ;;
     *)
