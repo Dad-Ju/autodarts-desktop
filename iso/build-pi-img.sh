@@ -133,6 +133,7 @@ rm -rf "${rootfs}/opt/autodarts-runner"
 mkdir -p "${rootfs}/opt/autodarts-runner"
 tar -C "$repo" \
   --exclude .git \
+  --exclude node_modules \
   --exclude iso/cache \
   --exclude iso/work \
   --exclude iso/out \
