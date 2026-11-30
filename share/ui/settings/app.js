@@ -53,7 +53,8 @@
     document.getElementById("lbl-orientation").textContent = "Ausrichtung";
     document.querySelector('.ad-orient-label[data-orient="normal"]').textContent = "Querformat";
     document.querySelector('.ad-orient-label[data-orient="left"]').textContent = "Hochformat links";
-    document.querySelector('.ad-orient-label[data-orient="right"]').textContent = "Hochformat rechts";
+    document.querySelector('.ad-orient-label[data-orient="right"]').textContent =
+      "Hochformat rechts";
     document.querySelector('.ad-orient-label[data-orient="inverted"]').textContent = "Kopfüber";
     document.getElementById("btn-advanced").textContent = "Erweitert";
   }
@@ -367,7 +368,8 @@
     const tbody = document.querySelector("#quirks-table tbody");
     tbody.innerHTML = "";
     for (const row of sortQuirksRows(quirksCache)) {
-      const hay = `${row.id} ${row.name} ${row.summary || ""} ${row.source} ${row.git_branch}`.toLowerCase();
+      const hay =
+        `${row.id} ${row.name} ${row.summary || ""} ${row.source} ${row.git_branch}`.toLowerCase();
       if (q && !hay.includes(q)) continue;
       const tr = document.createElement("tr");
       const enabled = row.enabled === "1";
@@ -658,7 +660,10 @@
           }
         } else {
           const code = job && job.code != null ? ` (exit ${job.code})` : "";
-          setStatus(t(`Catalog update failed${code}`, `Katalog-Update fehlgeschlagen${code}`), "err");
+          setStatus(
+            t(`Catalog update failed${code}`, `Katalog-Update fehlgeschlagen${code}`),
+            "err"
+          );
           log(box, t(`Catalog update failed${code}`, `Katalog-Update fehlgeschlagen${code}`));
         }
       });
