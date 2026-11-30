@@ -103,6 +103,8 @@ bake_flags() {
   [[ "$BETA" == 1 ]] && echo "--beta" >>"$flags"
   [[ "$UVC" == 1 ]] && echo "--uvc" >>"$flags"
   [[ "$DARTS_HUB" == 1 ]] && echo "--darts-hub" >>"$flags"
+  # Last [[…]]&& would return 1 under set -e when the flag is off.
+  return 0
 }
 
 build_amd64() {
@@ -160,6 +162,7 @@ build_amd64() {
   mkdir -p "${tree}/autodarts-runner"
   tar -C "$repo" \
     --exclude .git \
+    --exclude node_modules \
     --exclude iso/cache \
     --exclude iso/work \
     --exclude iso/out \
