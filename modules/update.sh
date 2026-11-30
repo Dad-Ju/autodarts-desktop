@@ -282,8 +282,8 @@ sync_tree() {
   if [[ -z "${REPO_URL:-}" ]]; then
     REPO_URL="$DEFAULT_REPO_URL"
   fi
-  # Setup from a checkout/snapshot always installs *this* tree. Converting a
-  # git-less ISO snapshot into a clone happens on boot via ensure_repo.
+  # Setup from a checkout always installs *this* tree. Bootstrap ISOs clone
+  # into INSTALL_ROOT on firstboot; ensure_repo still repairs remotes on boot.
   copy_local_tree
   if [[ -n "$REPO_URL" && -d "${INSTALL_ROOT}/.git" ]]; then
     if git -C "$INSTALL_ROOT" remote get-url origin >/dev/null 2>&1; then

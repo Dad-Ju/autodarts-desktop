@@ -1,16 +1,19 @@
 #!/bin/sh
-# Runs in the Debian installer, after the base system is unpacked.
+# Runs in the Debian installer after the base system is unpacked.
+# Bootstrap only: firstboot + flags. The kiosk tree is cloned on first boot.
 set -eu
 
-cdrom=/cdrom/autodarts-runner
-target=/target/opt/autodarts-runner
+cdrom=/cdrom/autodarts-runner/iso
 
-cp -a "$cdrom" "$target"
-rm -rf "$target/iso/cache" "$target/iso/work" "$target/iso/out"
-chmod 0755 "$target/setup.sh" "$target/iso/"*.sh "$target/bin/"*
+install -m 0755 "$cdrom/firstboot.sh" /target/usr/local/sbin/autodarts-firstboot
+install -m 0644 "$cdrom/autodarts-firstboot.service" /target/etc/systemd/system/autodarts-firstboot.service
 
-install -m 0755 "$cdrom/iso/firstboot.sh" /target/usr/local/sbin/autodarts-firstboot
-install -m 0644 "$cdrom/iso/autodarts-firstboot.service" /target/etc/systemd/system/autodarts-firstboot.service
+install -d /target/etc/autodarts-iso
+if [ -f "$cdrom/kiosk.flags" ]; then
+  install -m 0644 "$cdrom/kiosk.flags" /target/etc/autodarts-iso/kiosk.flags
+else
+  : >/target/etc/autodarts-iso/kiosk.flags
+fi
 
 mkdir -p /target/etc/ssh/sshd_config.d
 cat >/target/etc/ssh/sshd_config.d/autodarts-root.conf <<'EOF'

@@ -16,7 +16,8 @@ Format: `MAJOR.MINOR.PATCH / codename` — the codename is a short label for wha
 
 ### Changed
 
-- Slim ISO firstboot: core `setup.sh` only; quirk pick deferred to first X session
+- **Bootstrap ISO/Pi image:** embeds only firstboot + late + preseed + `kiosk.flags`; firstboot **clones `--repo-url`** then runs `setup.sh` (no full tree bake)
+- Slim firstboot: quirk pick deferred to first X session (Recommended Quirks)
 - Output names: `ad-kiosk-<ver>-amd64-netinst.iso`, `ad-kiosk-<ver>-pi-arm64-lite.img[.xz]`
 
 ## 1.1.1 / updater-reexec

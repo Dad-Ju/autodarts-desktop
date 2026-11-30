@@ -2,7 +2,7 @@
 
 [Home](Home) · [Install](Install) · [Quirks](Quirks) · [Developing](Developing)
 
-One page for Linux (amd64 ISO + Pi image) and Windows (amd64 ISO). Builders **produce installers** with this tree embedded. By default they do **not** bake quirk flags — firstboot runs core setup; **Recommended Quirks** appear on the first graphical session.
+One page for Linux (amd64 ISO + Pi image) and Windows (amd64 ISO). Builders produce **slim bootstrap** installers: firstboot + `kiosk.flags` + preseed — **not** the full kiosk tree. Firstboot clones `--repo-url` and runs `setup.sh`. **Recommended Quirks** appear on the first graphical session.
 
 ## What you get
 
@@ -12,9 +12,11 @@ One page for Linux (amd64 ISO + Pi image) and Windows (amd64 ISO). Builders **pr
 | Raspberry Pi 4/5 | Raspberry Pi OS Lite 64-bit (`iso/raspios-lite-arm64.pin`) | `iso/out/ad-kiosk-<ver>-pi-arm64-lite.img[.xz]` |
 | Checksums | — | `iso/out/SHA256SUMS` |
 
-- Default `iso/kiosk.flags` mainly carries `--repo-url`
-- Optional bake flags (`--ax900`, `--mt7601u`, `--uvc`, `--darts-hub`, `--beta`, `--repo-url`) for preseeded lab images only
+**On the medium:** `preseed.cfg`, `late.sh`, `firstboot.sh`, service unit, `kiosk.flags` (default `--repo-url` → `dartflight-labs/ad-kiosk`).
+
+- Optional bake flags (`--ax900`, `--mt7601u`, `--uvc`, `--darts-hub`, `--beta`, `--repo-url`) for lab images
 - `iso/cache/`, `iso/work/`, and `iso/out/` stay out of git
+- Rebuild installers when `iso/` bootstrap changes — not for ordinary app commits (firstboot always pulls current repo)
 
 **Users:** always download the **current** installer assets from Releases (or build locally). You do not need to know which git tag first shipped an ISO.
 
@@ -83,7 +85,7 @@ Pinned `xorriso` tools land in `iso/windows/tools/` on first run (`iso/windows/t
 1. UEFI (PC) or SD boot (Pi). Secure Boot off if you will load out-of-tree drivers (UVC, AX900).
 2. Internet required (Ethernet recommended if a USB Wi-Fi quirk will be the only NIC).
 3. Disk / card you select is erased (Debian installer) or already the flashed Pi image.
-4. Console firstboot: network → apt → `setup.sh` **without** TTY quirk wizard → reboot.
+4. Console firstboot: network → apt → **git clone `--repo-url`** → `setup.sh` → reboot.
 5. First desktop: **Recommended Quirks** (yad) → then Chrome board page (`3180`).
 6. Progress / failures: `/var/log/autodarts-firstboot.log`. Reboot retries. Ctrl+Alt+F2 for a root shell.
 

@@ -87,7 +87,7 @@ Build locally:
 
 Windows still builds the amd64 ISO via `build-iso-windows.cmd` / `iso/windows/Build-AutodartsIso.ps1`.
 
-**Default images bake in no quirks.** Firstboot runs core setup; on first desktop you get **Recommended Quirks**, then Chrome board setup. Optional bake flags remain for lab images.
+**Bootstrap installers** only ship firstboot + flags (not the full tree). Firstboot clones `--repo-url` (default `dartflight-labs/ad-kiosk`) and runs setup. No quirks baked in; first desktop shows **Recommended Quirks**. Optional bake flags remain for lab images.
 
 Full flash, CI, and pin docs: [ISO Builder](https://github.com/dartflight-labs/ad-kiosk/wiki/ISO-Builder).
 

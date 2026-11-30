@@ -27,9 +27,9 @@ usage() {
   cat <<'EOF'
 Usage: ./iso/build-iso.sh [options]
 
-Rebuild installer artifacts with this tree embedded.
-Default: amd64 Debian netinst only. First boot runs setup without the TTY quirk
-wizard; Recommended Quirks appear on first graphical session.
+Rebuild slim bootstrap installer artifacts (firstboot + flags + preseed).
+Default: amd64 Debian netinst only. First boot clones --repo-url and runs setup;
+Recommended Quirks appear on first graphical session.
 
   (default)      Build amd64 Debian netinst ISO
   --arm64        Build Raspberry Pi OS Lite arm64 image only (needs root)
@@ -157,22 +157,17 @@ build_amd64() {
   xorriso -osirrox on -indev "$iso_src" -extract / "$tree"
   chmod -R u+w "$tree"
 
-  echo "embedding the kiosk"
+  echo "embedding bootstrap (firstboot clones the kiosk repo)"
   rm -rf "${tree}/autodarts-runner"
-  mkdir -p "${tree}/autodarts-runner"
-  tar -C "$repo" \
-    --exclude .git \
-    --exclude node_modules \
-    --exclude iso/cache \
-    --exclude iso/work \
-    --exclude iso/out \
-    --exclude iso/windows/tools \
-    -cf - . | tar -C "${tree}/autodarts-runner" -xf -
+  mkdir -p "${tree}/autodarts-runner/iso"
+  install -m 0755 "${here}/late.sh" "${tree}/autodarts-runner/iso/late.sh"
+  install -m 0755 "${here}/firstboot.sh" "${tree}/autodarts-runner/iso/firstboot.sh"
+  install -m 0644 "${here}/autodarts-firstboot.service" \
+    "${tree}/autodarts-runner/iso/autodarts-firstboot.service"
   install -m 0644 "${here}/preseed.cfg" "${tree}/preseed.cfg"
   flags="${tree}/autodarts-runner/iso/kiosk.flags"
   bake_flags "$flags"
-  echo "first boot will run setup.sh with: $(tr '\n' ' ' <"$flags")"
-  chmod 0755 "${tree}/autodarts-runner/iso/"*.sh "${tree}/autodarts-runner/setup.sh" "${tree}/autodarts-runner/bin/"*
+  echo "first boot will clone + setup.sh with: $(tr '\n' ' ' <"$flags")"
 
   python3 "${here}/patch-boot.py" "$tree"
 

@@ -30,14 +30,15 @@ if [[ "$de" -eq 1 ]]; then
   s_reboot="Neustart"
   p_net="Warte auf eine Internetverbindung."
   p_apt="Aktualisiere die Paketquellen."
-  p_sudo="Installiere sudo."
-  p_setup="Installiere den Kiosk. Das kann eine Weile dauern."
+  p_sudo="Installiere sudo und git."
+  p_setup="Lade das Kiosk-Repository und richte ein. Das kann eine Weile dauern."
   p_reboot="Fertig. Neustart in den Kiosk."
   p_done="Die Einrichtung ist bereits abgeschlossen."
   e_user="Das Konto dartsuser fehlt."
   e_net="Kein Internet. Netzwerk verbinden und neu starten."
   e_apt="Die Paketquellen konnten nicht gelesen werden. Neu starten zum Wiederholen."
-  e_sudo="sudo konnte nicht installiert werden. Neu starten zum Wiederholen."
+  e_sudo="sudo/git konnten nicht installiert werden. Neu starten zum Wiederholen."
+  e_clone="Das Kiosk-Repository konnte nicht geladen werden. Neu starten zum Wiederholen."
   e_setup="Die Einrichtung ist fehlgeschlagen. Neu starten zum Wiederholen."
   fail_hint="Strg+Alt+F2 ist eine Anmeldung als root."
 else
@@ -49,14 +50,15 @@ else
   s_reboot="Reboot"
   p_net="Waiting for an internet connection."
   p_apt="Updating package lists."
-  p_sudo="Installing sudo."
-  p_setup="Installing the kiosk. This can take a while."
+  p_sudo="Installing sudo and git."
+  p_setup="Cloning the kiosk and installing. This can take a while."
   p_reboot="Finished. Rebooting into the kiosk."
   p_done="Setup has already finished."
   e_user="The dartsuser account is missing."
   e_net="No internet. Connect a network and reboot to retry."
   e_apt="Package lists could not be read. Reboot to retry."
-  e_sudo="Could not install sudo. Reboot to retry."
+  e_sudo="Could not install sudo/git. Reboot to retry."
+  e_clone="Could not clone the kiosk repository. Reboot to retry."
   e_setup="Setup failed. Reboot to retry."
   fail_hint="Ctrl+Alt+F2 is a root login."
 fi
@@ -185,7 +187,7 @@ fi
 
 phase="$p_sudo"
 draw
-if ! run_logged apt-get install -y sudo; then
+if ! run_logged apt-get install -y sudo git curl ca-certificates; then
   echo "$e_sudo"
   st_apt="!"
   phase="$e_sudo"
@@ -199,15 +201,45 @@ st_setup="*"
 phase="$p_setup"
 draw
 setup_args=(--user dartsuser)
-flags_file=/opt/autodarts-runner/iso/kiosk.flags
+repo_url="https://github.com/dartflight-labs/ad-kiosk.git"
+flags_file=/etc/autodarts-iso/kiosk.flags
+# Legacy path if an older full-tree image left flags under the snapshot.
+[[ -f "$flags_file" ]] || flags_file=/opt/autodarts-runner/iso/kiosk.flags
 if [[ -f "$flags_file" ]]; then
   while IFS= read -r flag || [[ -n "$flag" ]]; do
     [[ -z "$flag" || "$flag" == \#* ]] && continue
     setup_args+=("$flag")
   done <"$flags_file"
 fi
-# Quirk selection moves to first graphical session (Recommended Quirks).
-# Optional bake flags from iso/kiosk.flags still apply above.
+# Honour --repo-url from kiosk.flags (bake / --repo-url on build-iso.sh).
+i=0
+while [[ $i -lt ${#setup_args[@]} ]]; do
+  if [[ "${setup_args[$i]}" == "--repo-url" ]]; then
+    next="${setup_args[$((i + 1))]:-}"
+    if [[ -n "$next" && "$next" != --* ]]; then
+      repo_url="$next"
+    fi
+  fi
+  i=$((i + 1))
+done
+
+echo "cloning ${repo_url} → /opt/autodarts-runner"
+rm -rf /opt/autodarts-runner
+if ! run_logged git clone --depth 1 -- "$repo_url" /opt/autodarts-runner; then
+  echo "$e_clone"
+  st_setup="!"
+  phase="$e_clone"
+  footer="$e_clone"
+  hold
+fi
+# Keep bake flags next to the tree for tools that still look under iso/.
+install -d /opt/autodarts-runner/iso
+if [[ -f /etc/autodarts-iso/kiosk.flags ]]; then
+  install -m 0644 /etc/autodarts-iso/kiosk.flags /opt/autodarts-runner/iso/kiosk.flags
+fi
+
+# Quirk selection is first graphical session (Recommended Quirks).
+# Optional bake flags from kiosk.flags still apply above.
 echo "setup args: ${setup_args[*]}"
 if ! run_logged /opt/autodarts-runner/setup.sh "${setup_args[@]}"; then
   echo "$e_setup"

@@ -302,35 +302,16 @@ function Invoke-Xorriso {
 }
 
 function Copy-RepoTree {
+  # Bootstrap only: late/firstboot/service. First boot clones --repo-url.
   param([Parameter(Mandatory)][string]$Dest)
   if (Test-Path -LiteralPath $Dest) {
     Remove-Item -LiteralPath $Dest -Recurse -Force
   }
-  New-Item -ItemType Directory -Path $Dest -Force | Out-Null
-
-  $excludeIsoDirs = @('cache', 'work', 'out')
-  Get-ChildItem -LiteralPath $Script:RepoDir -Force | ForEach-Object {
-    $name = $_.Name
-    if ($name -eq '.git') { return }
-    if ($_.PSIsContainer -and $name -eq 'iso') {
-      $isoDest = Join-Path $Dest 'iso'
-      New-Item -ItemType Directory -Path $isoDest -Force | Out-Null
-      Get-ChildItem -LiteralPath $_.FullName -Force | ForEach-Object {
-        if ($_.PSIsContainer -and ($excludeIsoDirs -contains $_.Name)) { return }
-        if ($_.PSIsContainer -and $_.Name -eq 'windows') {
-          $winDest = Join-Path $isoDest 'windows'
-          New-Item -ItemType Directory -Path $winDest -Force | Out-Null
-          Get-ChildItem -LiteralPath $_.FullName -Force | ForEach-Object {
-            if ($_.PSIsContainer -and $_.Name -eq 'tools') { return }
-            Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $winDest $_.Name) -Recurse -Force
-          }
-          return
-        }
-        Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $isoDest $_.Name) -Recurse -Force
-      }
-      return
-    }
-    Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $Dest $name) -Recurse -Force
+  $isoDest = Join-Path $Dest 'iso'
+  New-Item -ItemType Directory -Path $isoDest -Force | Out-Null
+  $srcIso = Join-Path $Script:RepoDir 'iso'
+  foreach ($name in @('late.sh', 'firstboot.sh', 'autodarts-firstboot.service')) {
+    Copy-Item -LiteralPath (Join-Path $srcIso $name) -Destination (Join-Path $isoDest $name) -Force
   }
 }
 
@@ -476,7 +457,7 @@ function Build-AutodartsIso {
     }
   }
 
-  Write-Log 'embedding the kiosk'
+  Write-Log 'embedding bootstrap (firstboot clones the kiosk repo)'
   $embed = Join-Path $tree 'autodarts-runner'
   Copy-RepoTree -Dest $embed
   Copy-Item -LiteralPath $Script:Preseed -Destination (Join-Path $tree 'preseed.cfg') -Force

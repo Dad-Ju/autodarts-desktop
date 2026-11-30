@@ -6,7 +6,7 @@ When you change a wiki page, append a short entry here in the same PR. Merges to
 
 ## 2026-11-30 — 1.2.0 multi-arch installers + Recommended Quirks
 
-- [ISO-Builder](ISO-Builder): amd64 netinst + Pi OS Lite `--arm64` / `--both`, `SHA256SUMS`, CI test artifacts then Release auto-attach, rebuild criteria, always-current user downloads
+- [ISO-Builder](ISO-Builder): bootstrap ISO (clone `--repo-url` on firstboot), amd64 + Pi `--arm64`/`--both`, `SHA256SUMS`, CI rebuild only when `iso/` changes
 - [Quirks](Quirks) / [Developing](Developing): arch gates, first-desktop Recommended Quirks, slim firstboot
 
 ## 2026-11-30 — 1.1.1 updater re-exec / migrations.done

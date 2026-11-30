@@ -1,6 +1,6 @@
 #!/bin/bash
-# Customize a pinned Raspberry Pi OS Lite arm64 image with the kiosk tree + firstboot.
-# Invoked by build-iso.sh --arm64 / --both. Needs root for loop mount.
+# Bootstrap a pinned Raspberry Pi OS Lite arm64 image: firstboot + kiosk.flags only.
+# First boot clones REPO_URL and runs setup.sh. Invoked by build-iso.sh --arm64 / --both.
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -20,8 +20,8 @@ usage() {
   cat <<'EOF'
 Usage: ./iso/build-pi-img.sh [options]
 
-Bake a Raspberry Pi OS Lite 64-bit image with this tree and firstboot embedded.
-Requires root (loop mount). Default image has no quirk flags baked in.
+Bake a Raspberry Pi OS Lite 64-bit image with bootstrap firstboot + kiosk.flags.
+Requires root (loop mount). First boot clones the kiosk repo (see --repo-url).
 
   --ax900 / --mt7601u / --beta / --uvc / --darts-hub
   --repo-url URL
@@ -73,7 +73,6 @@ need xz
 need sha256sum
 need losetup
 need mount
-need tar
 
 pin_value() {
   local key="$1"
@@ -123,24 +122,18 @@ cleanup() {
 trap cleanup EXIT
 
 mkdir -p "${work}/root" "${work}/boot"
-# Typical layout: p1 boot (FAT), p2 root (ext4)
 mount "${loop}p2" "${work}/root"
 mount "${loop}p1" "${work}/boot"
 
 rootfs="${work}/root"
-echo "embedding the kiosk"
+echo "embedding bootstrap (firstboot clones the kiosk repo)"
 rm -rf "${rootfs}/opt/autodarts-runner"
-mkdir -p "${rootfs}/opt/autodarts-runner"
-tar -C "$repo" \
-  --exclude .git \
-  --exclude node_modules \
-  --exclude iso/cache \
-  --exclude iso/work \
-  --exclude iso/out \
-  --exclude iso/windows/tools \
-  -cf - . | tar -C "${rootfs}/opt/autodarts-runner" -xf -
+install -m 0755 "${here}/firstboot.sh" "${rootfs}/usr/local/sbin/autodarts-firstboot"
+install -m 0644 "${here}/autodarts-firstboot.service" \
+  "${rootfs}/etc/systemd/system/autodarts-firstboot.service"
 
-flags="${rootfs}/opt/autodarts-runner/iso/kiosk.flags"
+install -d "${rootfs}/etc/autodarts-iso"
+flags="${rootfs}/etc/autodarts-iso/kiosk.flags"
 : >"$flags"
 echo "--repo-url" >>"$flags"
 echo "$REPO_URL" >>"$flags"
@@ -149,13 +142,8 @@ echo "$REPO_URL" >>"$flags"
 [[ "$BETA" == 1 ]] && echo "--beta" >>"$flags"
 [[ "$UVC" == 1 ]] && echo "--uvc" >>"$flags"
 [[ "$DARTS_HUB" == 1 ]] && echo "--darts-hub" >>"$flags"
-chmod 0755 "${rootfs}/opt/autodarts-runner/iso/"*.sh \
-  "${rootfs}/opt/autodarts-runner/setup.sh" \
-  "${rootfs}/opt/autodarts-runner/bin/"* || true
-
-install -m 0755 "${here}/firstboot.sh" "${rootfs}/usr/local/sbin/autodarts-firstboot"
-install -m 0644 "${here}/autodarts-firstboot.service" \
-  "${rootfs}/etc/systemd/system/autodarts-firstboot.service"
+# Last [[…]]&& would return 1 under set -e when the flag is off.
+true
 
 mkdir -p "${rootfs}/etc/systemd/system/getty@tty1.service.d"
 cat >"${rootfs}/etc/systemd/system/getty@tty1.service.d/autodarts-setup.conf" <<'EOF'
@@ -163,14 +151,12 @@ cat >"${rootfs}/etc/systemd/system/getty@tty1.service.d/autodarts-setup.conf" <<
 ConditionPathExists=/var/lib/autodarts-iso-setup.done
 EOF
 
-# Create locked dartsuser in the image so firstboot can proceed offline for account setup.
 if ! chroot "$rootfs" id dartsuser >/dev/null 2>&1; then
   chroot "$rootfs" useradd -m -s /bin/bash dartsuser || true
 fi
 chroot "$rootfs" passwd -l dartsuser || true
 chroot "$rootfs" systemctl enable autodarts-firstboot.service
 
-# Quiet Raspberry Pi first-run wizard when present (kiosk firstboot owns tty1).
 if [[ -d "${work}/boot" ]]; then
   touch "${work}/boot/ssh" 2>/dev/null || true
 fi
