@@ -16,7 +16,7 @@ import json
 import os
 import subprocess
 import tempfile
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -353,7 +353,7 @@ def export_settings() -> dict[str, Any]:
     """Export core + quirk configs + which quirks are active."""
     return {
         "format": "autodarts-settings-v1",
-        "exported_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "exported_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "core": get_core(),
         "quirks": list_quirk_configs(),
         "enabled_quirks": list_enabled_quirk_ids(),
@@ -386,7 +386,7 @@ def export_settings_file(filename: str | None = None) -> dict[str, Any]:
         if not name.endswith(".json"):
             name = f"{name}.json"
     else:
-        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
         name = f"autodarts-settings-{stamp}.json"
     home = _kiosk_home()
     tools = home / "Tools"
