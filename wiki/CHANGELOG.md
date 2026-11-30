@@ -4,6 +4,10 @@ Documentation-only history for pages under [`wiki/`](https://github.com/Dad-Ju/a
 
 When you change a wiki page, append a short entry here in the same PR. Merges to `main` that touch `wiki/**` are published to the GitHub Wiki by the `wiki-sync` Action.
 
+## 2026-11-30 — chromium-swiftshader quirk
+
+- Document builtin `chromium-swiftshader` on [Quirks](Quirks) (VM / software WebGL2)
+
 ## 2026-11-29 — release hygiene + quirks template
 
 - Document PR → squash → `main`, quality checks, and wiki sync in [Developing](Developing)

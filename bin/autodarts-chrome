@@ -22,6 +22,27 @@ RESTART=0
 READY_CHECK=0
 EXPLICIT_URL=0
 TARGET_URL="$PLAY_URL"
+CHROMIUM_SWIFTSHADER=0
+
+# Quirk drop-ins (e.g. chromium-swiftshader → CHROMIUM_SWIFTSHADER=1).
+if [[ -d /etc/autodarts-runner.conf.d ]]; then
+  shopt -s nullglob
+  for conf in /etc/autodarts-runner.conf.d/*.conf; do
+    # shellcheck disable=SC1090
+    source "$conf" || true
+  done
+  shopt -u nullglob
+fi
+
+chromium_gpu_flags=()
+if [[ "${CHROMIUM_SWIFTSHADER:-0}" == 1 ]]; then
+  chromium_gpu_flags=(
+    --ignore-gpu-blocklist
+    --enable-unsafe-swiftshader
+    --use-gl=angle
+    --use-angle=swiftshader
+  )
+fi
 
 board_ready() {
   local config="${HOME}/.config/autodarts/config.toml"
@@ -144,6 +165,7 @@ if [[ "$running" -eq 1 ]]; then
     --ozone-platform=x11 \
     --start-maximized \
     --disk-cache-size=104857600 \
+    "${chromium_gpu_flags[@]}" \
     --user-data-dir="$PROFILE" \
     "$TARGET_URL"
 fi
@@ -197,5 +219,6 @@ exec "$CHROME" \
   --ozone-platform=x11 \
   --start-maximized \
   --disk-cache-size=104857600 \
+  "${chromium_gpu_flags[@]}" \
   --user-data-dir="$PROFILE" \
   "$TARGET_URL"
