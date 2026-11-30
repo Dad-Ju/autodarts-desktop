@@ -1,5 +1,7 @@
 #!/bin/bash
 # Quirk catalog, versioned install state, developer mode, conf.d ownership, applicator.
+# Catalog + packages come from the quirks channel (QUIRKS_URL @ QUIRKS_REF), cached under
+# /var/lib/autodarts-runner/kiosk-quirks/. In-tree quirks/ is only a transitional fallback.
 
 QUIRKS_STATE_DIR=/var/lib/autodarts-runner/quirks-state
 QUIRKS_PKG_DIR=/var/lib/autodarts-runner/quirks
@@ -9,19 +11,285 @@ QUIRKS_OWNED_DIR=/var/lib/autodarts-runner/quirks-owned
 QUIRKS_DEV_FILE=/var/lib/autodarts-runner/quirks-dev.env
 ADVANCED_MODE_FILE=/var/lib/autodarts-runner/advanced.env
 QUIRKS_CONF_D=/etc/autodarts-runner.conf.d
+: "${QUIRKS_CHANNEL_DIR:=/var/lib/autodarts-runner/kiosk-quirks}"
+: "${QUIRKS_CHANNELS_FILE:=/var/lib/autodarts-runner/config/quirks-channels.json}"
+: "${DEFAULT_QUIRKS_URL:=https://github.com/dartflight-labs/kiosk-quirks.git}"
 
 quirks_refresh_paths() {
   local root="${INSTALL_ROOT:-${ROOT:-/opt/autodarts-runner}}"
-  QUIRKS_CATALOG_DIR="${root}/quirks/catalog"
-  QUIRKS_BUILTIN_DIR="${root}/quirks/builtin"
+  if [[ -d "${QUIRKS_CHANNEL_DIR}/packages" ]]; then
+    QUIRKS_PACKAGES_DIR="${QUIRKS_CHANNEL_DIR}/packages"
+    if [[ -f "${QUIRKS_CHANNEL_DIR}/catalog.json" ]]; then
+      QUIRKS_CATALOG_JSON="${QUIRKS_CHANNEL_DIR}/catalog.json"
+    else
+      QUIRKS_CATALOG_JSON=""
+    fi
+    if [[ -d "${QUIRKS_CHANNEL_DIR}/catalog" ]]; then
+      QUIRKS_CATALOG_DIR="${QUIRKS_CHANNEL_DIR}/catalog"
+    else
+      QUIRKS_CATALOG_DIR="${QUIRKS_CHANNEL_DIR}/catalog"
+    fi
+  elif [[ -d "${root}/quirks/catalog" ]]; then
+    # Transitional: older trees / pre-migration boards.
+    QUIRKS_CATALOG_DIR="${root}/quirks/catalog"
+    QUIRKS_CATALOG_JSON=""
+    if [[ -d "${root}/quirks/packages" ]]; then
+      QUIRKS_PACKAGES_DIR="${root}/quirks/packages"
+    else
+      QUIRKS_PACKAGES_DIR="${root}/quirks/builtin"
+    fi
+  else
+    QUIRKS_CATALOG_DIR="${QUIRKS_CHANNEL_DIR}/catalog"
+    QUIRKS_CATALOG_JSON="${QUIRKS_CHANNEL_DIR}/catalog.json"
+    QUIRKS_PACKAGES_DIR="${QUIRKS_CHANNEL_DIR}/packages"
+  fi
+  # Legacy alias used by older helpers / state SOURCE=builtin.
+  # shellcheck disable=SC2034
+  QUIRKS_BUILTIN_DIR="$QUIRKS_PACKAGES_DIR"
 }
 
 quirks_refresh_paths
 
 quirks_ensure_dirs() {
   install -d -m 0755 "$QUIRKS_STATE_DIR" "$QUIRKS_PKG_DIR" \
-    "$QUIRKS_IMPORTED_DIR" "$QUIRKS_LOCAL_CATALOG" "$QUIRKS_OWNED_DIR" "$QUIRKS_CONF_D"
+    "$QUIRKS_IMPORTED_DIR" "$QUIRKS_LOCAL_CATALOG" "$QUIRKS_OWNED_DIR" "$QUIRKS_CONF_D" \
+    "$(dirname "$QUIRKS_CHANNELS_FILE")"
   quirks_refresh_paths
+}
+
+quirks_env_get() {
+  local key="$1"
+  local file="${ENV_FILE:-/etc/autodarts-runner.env}"
+  local line="" val=""
+  # Prefer live shell env when running under bash (kiosk scripts).
+  if [[ -n "${BASH_VERSION:-}" ]]; then
+    val="${!key-}"
+  fi
+  if [[ -n "$val" ]]; then
+    printf '%s' "$val"
+    return 0
+  fi
+  if [[ -f "$file" ]]; then
+    line="$(grep -E "^${key}=" "$file" | tail -n 1 || true)"
+    line="${line#"${key}"=}"
+    line="${line#\'}"
+    line="${line%\'}"
+    line="${line#\"}"
+    line="${line%\"}"
+    printf '%s' "$line"
+  fi
+}
+
+quirks_env_set() {
+  local key="$1"
+  local value="$2"
+  local file="${ENV_FILE:-/etc/autodarts-runner.env}"
+  local tmp
+  quirks_ensure_dirs
+  touch "$file"
+  tmp="$(mktemp)"
+  if grep -qE "^${key}=" "$file"; then
+    sed -E "s|^${key}=.*|${key}=$(printf '%q' "$value")|" "$file" >"$tmp"
+  else
+    cat "$file" >"$tmp"
+    printf '%s=%q\n' "$key" "$value" >>"$tmp"
+  fi
+  install -m 0644 "$tmp" "$file"
+  rm -f "$tmp"
+  export "${key}=${value}"
+}
+
+quirks_default_url() {
+  local u
+  u="$(quirks_env_get QUIRKS_URL)"
+  printf '%s' "${u:-$DEFAULT_QUIRKS_URL}"
+}
+
+# Ensure quirks-channels.json exists; seed official (+ active custom if any).
+quirks_channels_ensure() {
+  local url
+  quirks_ensure_dirs
+  url="$(quirks_default_url)"
+  if [[ ! -f "$QUIRKS_CHANNELS_FILE" ]]; then
+    if [[ "$url" != "$DEFAULT_QUIRKS_URL" ]]; then
+      python3 - "$QUIRKS_CHANNELS_FILE" "$DEFAULT_QUIRKS_URL" "$url" <<'PY'
+import json, sys
+path, official, custom = sys.argv[1], sys.argv[2], sys.argv[3]
+data = {
+  "active": "custom",
+  "channels": [
+    {"id": "official", "name": "Official", "url": official},
+    {"id": "custom", "name": "Custom", "url": custom},
+  ],
+}
+with open(path, "w", encoding="utf-8") as f:
+  json.dump(data, f, indent=2)
+  f.write("\n")
+PY
+    else
+      python3 - "$QUIRKS_CHANNELS_FILE" "$DEFAULT_QUIRKS_URL" <<'PY'
+import json, sys
+path, official = sys.argv[1], sys.argv[2]
+data = {
+  "active": "official",
+  "channels": [
+    {"id": "official", "name": "Official", "url": official},
+  ],
+}
+with open(path, "w", encoding="utf-8") as f:
+  json.dump(data, f, indent=2)
+  f.write("\n")
+PY
+    fi
+  fi
+}
+
+quirks_channels_json() {
+  quirks_channels_ensure
+  python3 - "$QUIRKS_CHANNELS_FILE" "$(quirks_env_get QUIRKS_REF)" "$(quirks_default_url)" <<'PY'
+import json, sys
+path, ref, url = sys.argv[1], sys.argv[2], sys.argv[3]
+with open(path, encoding="utf-8") as f:
+  data = json.load(f)
+data["quirks_ref"] = ref or ""
+data["quirks_url"] = url or ""
+print(json.dumps(data, ensure_ascii=False))
+PY
+}
+
+quirks_channel_add() {
+  local id="$1"
+  local name="$2"
+  local url="$3"
+  [[ -n "$id" && -n "$url" && "$id" != *'/'* ]] || {
+    warn "channel-add needs <id> <name> <url>"
+    return 1
+  }
+  quirks_channels_ensure
+  python3 - "$QUIRKS_CHANNELS_FILE" "$id" "${name:-$id}" "$url" <<'PY'
+import json, sys
+path, cid, name, url = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+with open(path, encoding="utf-8") as f:
+  data = json.load(f)
+chans = data.setdefault("channels", [])
+for c in chans:
+  if c.get("id") == cid:
+    c["name"] = name
+    c["url"] = url
+    break
+else:
+  chans.append({"id": cid, "name": name, "url": url})
+with open(path, "w", encoding="utf-8") as f:
+  json.dump(data, f, indent=2)
+  f.write("\n")
+PY
+}
+
+quirks_channel_remove() {
+  local id="$1"
+  quirks_channels_ensure
+  python3 - "$QUIRKS_CHANNELS_FILE" "$id" <<'PY'
+import json, sys
+path, cid = sys.argv[1], sys.argv[2]
+with open(path, encoding="utf-8") as f:
+  data = json.load(f)
+if data.get("active") == cid:
+  raise SystemExit(f"cannot remove active channel {cid}")
+data["channels"] = [c for c in data.get("channels", []) if c.get("id") != cid]
+with open(path, "w", encoding="utf-8") as f:
+  json.dump(data, f, indent=2)
+  f.write("\n")
+PY
+}
+
+# Sync channel cache. mode=pin uses QUIRKS_REF; mode=update advances to tip and rewrites QUIRKS_REF.
+sync_quirks_channel() {
+  local mode="${1:-pin}"
+  local url ref tip
+  quirks_ensure_dirs
+  quirks_channels_ensure
+  url="$(quirks_default_url)"
+  ref="$(quirks_env_get QUIRKS_REF)"
+  [[ -n "$url" ]] || {
+    warn "QUIRKS_URL empty"
+    return 1
+  }
+  if [[ ! -d "${QUIRKS_CHANNEL_DIR}/.git" ]]; then
+    rm -rf "$QUIRKS_CHANNEL_DIR"
+    log "Cloning quirks channel ${url}"
+    if ! git clone -- "$url" "$QUIRKS_CHANNEL_DIR"; then
+      warn "Could not clone quirks channel ${url}"
+      return 1
+    fi
+  else
+    git -C "$QUIRKS_CHANNEL_DIR" remote set-url origin "$url" 2>/dev/null || true
+    git -C "$QUIRKS_CHANNEL_DIR" fetch --prune origin 2>/dev/null || {
+      warn "quirks channel fetch failed"
+      return 1
+    }
+  fi
+  if [[ "$mode" == "update" || -z "$ref" ]]; then
+    tip="$(git -C "$QUIRKS_CHANNEL_DIR" rev-parse origin/HEAD 2>/dev/null || true)"
+    if [[ -z "$tip" ]]; then
+      tip="$(git -C "$QUIRKS_CHANNEL_DIR" rev-parse origin/main 2>/dev/null \
+        || git -C "$QUIRKS_CHANNEL_DIR" rev-parse origin/master 2>/dev/null || true)"
+    fi
+    [[ -n "$tip" ]] || tip="$(git -C "$QUIRKS_CHANNEL_DIR" rev-parse HEAD)"
+    ref="$tip"
+    quirks_env_set QUIRKS_URL "$url"
+    quirks_env_set QUIRKS_REF "$ref"
+    log "Quirks channel pin → ${ref}"
+  fi
+  if ! git -C "$QUIRKS_CHANNEL_DIR" checkout --detach "$ref" 2>/dev/null; then
+    warn "Could not checkout quirks ref ${ref}; trying fetch+checkout"
+    git -C "$QUIRKS_CHANNEL_DIR" fetch --prune origin || true
+    git -C "$QUIRKS_CHANNEL_DIR" checkout --detach "$ref" || {
+      warn "quirks checkout ${ref} failed"
+      return 1
+    }
+  fi
+  quirks_refresh_paths
+  [[ -d "$QUIRKS_CATALOG_DIR" ]] || {
+    warn "quirks channel has no catalog/ at ${ref}"
+    return 1
+  }
+}
+
+quirks_channel_use() {
+  local id="$1"
+  local url
+  quirks_channels_ensure
+  url="$(
+    python3 - "$QUIRKS_CHANNELS_FILE" "$id" <<'PY'
+import json, sys
+path, cid = sys.argv[1], sys.argv[2]
+with open(path, encoding="utf-8") as f:
+  data = json.load(f)
+for c in data.get("channels", []):
+  if c.get("id") == cid:
+    print(c.get("url") or "")
+    break
+else:
+  raise SystemExit(f"unknown channel {cid}")
+PY
+  )"
+  [[ -n "$url" ]] || {
+    warn "unknown channel ${id}"
+    return 1
+  }
+  python3 - "$QUIRKS_CHANNELS_FILE" "$id" <<'PY'
+import json, sys
+path, cid = sys.argv[1], sys.argv[2]
+with open(path, encoding="utf-8") as f:
+  data = json.load(f)
+data["active"] = cid
+with open(path, "w", encoding="utf-8") as f:
+  json.dump(data, f, indent=2)
+  f.write("\n")
+PY
+  quirks_env_set QUIRKS_URL "$url"
+  quirks_env_set QUIRKS_REF ""
+  sync_quirks_channel update
 }
 
 quirk_owned_root() {
@@ -139,12 +407,49 @@ quirk_purge_owned() {
 
 quirk_catalog_file() {
   local id="$1"
+  local generated
   quirks_refresh_paths
   if [[ -f "${QUIRKS_LOCAL_CATALOG}/${id}.env" ]]; then
     printf '%s/%s.env' "$QUIRKS_LOCAL_CATALOG" "$id"
-  else
-    printf '%s/%s.env' "$QUIRKS_CATALOG_DIR" "$id"
+    return 0
   fi
+  if [[ -f "${QUIRKS_CATALOG_DIR}/${id}.env" ]]; then
+    printf '%s/%s.env' "$QUIRKS_CATALOG_DIR" "$id"
+    return 0
+  fi
+  # Materialize a temp .env from catalog.json when legacy catalog/ is absent.
+  if [[ -n "${QUIRKS_CATALOG_JSON:-}" && -f "$QUIRKS_CATALOG_JSON" ]]; then
+    quirks_ensure_dirs
+    generated="${QUIRKS_LOCAL_CATALOG}/.from-json-${id}.env"
+    python3 - "$QUIRKS_CATALOG_JSON" "$id" "$generated" <<'PY'
+import json, sys
+src, qid, dest = sys.argv[1], sys.argv[2], sys.argv[3]
+data = json.load(open(src, encoding="utf-8"))
+entry = next((q for q in data.get("quirks") or [] if q.get("id") == qid), None)
+if not entry:
+    raise SystemExit(1)
+
+def q(s):
+    return "'" + str(s).replace("'", "'\"'\"'") + "'"
+
+lines = [
+    f"ID={entry.get('id')}",
+    f"SOURCE={entry.get('source') or 'package'}",
+    f"VERSION={entry.get('version') or '0.0.0'}",
+    f"NAME_EN={q(entry.get('name_en') or qid)}",
+    f"NAME_DE={q(entry.get('name_de') or entry.get('name_en') or qid)}",
+    f"SUMMARY_EN={q(entry.get('summary_en') or '')}",
+    f"SUMMARY_DE={q(entry.get('summary_de') or '')}",
+    f"REBOOT_REQUIRED={1 if entry.get('reboot_required') else 0}",
+    f"ETA_MINUTES={int(entry.get('eta_minutes') or 5)}",
+    "",
+]
+open(dest, "w", encoding="utf-8").write("\n".join(lines))
+PY
+    printf '%s' "$generated"
+    return 0
+  fi
+  printf '%s/%s.env' "$QUIRKS_CATALOG_DIR" "$id"
 }
 
 quirk_state_file() {
@@ -155,10 +460,36 @@ quirk_state_file() {
 list_catalog_ids() {
   local f
   local -A seen=()
-  quirks_refresh_paths
   quirks_ensure_dirs
+  if [[ ! -d "${QUIRKS_CHANNEL_DIR}/packages" ]]; then
+    sync_quirks_channel update >/dev/null 2>&1 || sync_quirks_channel pin >/dev/null 2>&1 || true
+  fi
+  quirks_refresh_paths
+  if [[ -n "${QUIRKS_CATALOG_JSON:-}" && -f "$QUIRKS_CATALOG_JSON" ]]; then
+    python3 - "$QUIRKS_CATALOG_JSON" <<'PY'
+import json, sys
+data = json.load(open(sys.argv[1], encoding="utf-8"))
+for q in data.get("quirks") or []:
+    qid = q.get("id") or ""
+    if qid:
+        print(qid)
+PY
+  fi
   shopt -s nullglob
   for f in "${QUIRKS_CATALOG_DIR}"/*.env "${QUIRKS_LOCAL_CATALOG}"/*.env; do
+    [[ -f "$f" ]] || continue
+    local id
+    id="$(basename "$f" .env)"
+    [[ -n "${seen[$id]:-}" ]] && continue
+    seen[$id]=1
+    # Skip if already emitted from catalog.json
+    if [[ -n "${QUIRKS_CATALOG_JSON:-}" && -f "$QUIRKS_CATALOG_JSON" ]]; then
+      continue
+    fi
+    printf '%s\n' "$id"
+  done
+  # Always include local/imported catalog overlays
+  for f in "${QUIRKS_LOCAL_CATALOG}"/*.env; do
     [[ -f "$f" ]] || continue
     local id
     id="$(basename "$f" .env)"
@@ -171,10 +502,10 @@ list_catalog_ids() {
 
 quirk_pkg_root() {
   local id="$1"
-  local source="${2:-builtin}"
+  local source="${2:-package}"
   quirks_refresh_paths
   case "$source" in
-    builtin) printf '%s/%s' "$QUIRKS_BUILTIN_DIR" "$id" ;;
+    package | builtin) printf '%s/%s' "$QUIRKS_PACKAGES_DIR" "$id" ;;
     imported) printf '%s/%s' "$QUIRKS_IMPORTED_DIR" "$id" ;;
     *) printf '%s/%s' "$QUIRKS_PKG_DIR" "$id" ;;
   esac
@@ -282,7 +613,7 @@ quirk_should_follow_latest() {
   local source="${2:-}"
   [[ "$(get_quirk_dev_mode)" == 1 ]] || return 1
   [[ "$(quirk_follow_latest "$id")" == 1 ]] || return 1
-  [[ "$source" != "builtin" ]] || return 1
+  [[ "$source" != "builtin" && "$source" != "package" ]] || return 1
   return 0
 }
 
@@ -341,7 +672,8 @@ enable_quirk() {
   }
   # shellcheck disable=SC1090
   source "$cat"
-  source="${SOURCE:-builtin}"
+  source="${SOURCE:-package}"
+  [[ "$source" == "builtin" ]] && source="package"
   version="${VERSION:-0.0.0}"
   url="${SOURCE_URL:-}"
   commit="${GIT_COMMIT:-}"
@@ -351,9 +683,13 @@ enable_quirk() {
   fi
 
   quirks_ensure_dirs
+  # Channel packages need a synced cache (imported/local catalog can skip).
+  if [[ "$source" == "package" ]]; then
+    sync_quirks_channel pin || warn "quirks channel sync failed (using existing cache if any)"
+  fi
   case "$source" in
-    builtin)
-      pkg="$(quirk_pkg_root "$id" builtin)"
+    package | builtin)
+      pkg="$(quirk_pkg_root "$id" package)"
       ;;
     imported)
       pkg="$(quirk_pkg_root "$id" imported)"
@@ -363,16 +699,16 @@ enable_quirk() {
       ;;
   esac
 
-  if [[ "$source" == "builtin" || "$source" == "imported" ]]; then
+  if [[ "$source" == "package" || "$source" == "builtin" || "$source" == "imported" ]]; then
     [[ -f "${pkg}/install.sh" ]] || {
-      warn "Quirk ${id} has no install.sh"
+      warn "Quirk ${id} has no install.sh at ${pkg}"
       return 1
     }
     version="$(tr -d '[:space:]' <"${pkg}/VERSION" 2>/dev/null || true)"
     version="${version:-${VERSION:-0.0.0}}"
   else
     [[ -n "$url" ]] || {
-      warn "Catalog entry ${id} missing SOURCE_URL"
+      warn "Catalog entry ${id} missing SOURCE_URL (use SOURCE=package or import)"
       return 1
     }
     if [[ "$follow" != 1 && -z "$commit" ]]; then
@@ -651,7 +987,11 @@ update_enabled_quirks() {
     state_source="${SOURCE:-builtin}"
     state_commit="${GIT_COMMIT:-}"
 
-    if [[ "$state_source" == "builtin" || "$state_source" == "imported" ]]; then
+    [[ "$state_source" == "builtin" ]] && state_source="package"
+    if [[ "$state_source" == "package" || "$state_source" == "imported" ]]; then
+      if [[ "$state_source" == "package" ]]; then
+        sync_quirks_channel pin || true
+      fi
       cat_version="$(tr -d '[:space:]' <"$(quirk_pkg_root "$id" "$state_source")/VERSION" 2>/dev/null || true)"
       cat_version="${cat_version:-$state_version}"
       if [[ "$cat_version" != "$state_version" ]]; then

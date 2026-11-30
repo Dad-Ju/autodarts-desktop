@@ -1,0 +1,124 @@
+#!/bin/bash
+# Centered GUI prompts for the kiosk (yad). Zenity/GTK4 maps tiny then jumps; yad --center does not.
+set -euo pipefail
+
+have_gui() {
+  [[ -n "${DISPLAY:-}" ]] && command -v yad >/dev/null 2>&1
+}
+
+run_yad() {
+  # Always center; keep above other windows on the kiosk display.
+  yad --center --on-top "$@"
+}
+
+usage() {
+  cat <<'EOF'
+Usage:
+  autodarts-dialog question --title T --text X [--width N] [--ok LABEL] [--cancel LABEL]
+  autodarts-dialog info     --title T --text X [--width N]
+  autodarts-dialog error    --title T --text X [--width N]
+  autodarts-dialog list     --title T --text X --columns C1 C2 --rows K1 V1 [K2 V2 ...]
+                            [--width N] [--height N]
+  autodarts-dialog radiolist --title T --text X --rows SEL KEY LABEL [SEL KEY LABEL ...]
+                             [--width N] [--height N]
+                             SEL is TRUE/FALSE; prints KEY of the selection.
+
+Exit codes match zenity-style: 0 ok/yes, 1 cancel/no, 255 error.
+EOF
+}
+
+die() { echo "autodarts-dialog: $*" >&2; exit 255; }
+
+title="Autodarts"
+text=""
+width=480
+height=320
+ok_label=""
+cancel_label=""
+columns=()
+rows=()
+
+parse_common() {
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --title) title="$2"; shift 2 ;;
+      --title=*) title="${1#*=}"; shift ;;
+      --text) text="$2"; shift 2 ;;
+      --text=*) text="${1#*=}"; shift ;;
+      --width) width="$2"; shift 2 ;;
+      --width=*) width="${1#*=}"; shift ;;
+      --height) height="$2"; shift 2 ;;
+      --height=*) height="${1#*=}"; shift ;;
+      --ok) ok_label="$2"; shift 2 ;;
+      --ok=*) ok_label="${1#*=}"; shift ;;
+      --cancel) cancel_label="$2"; shift 2 ;;
+      --cancel=*) cancel_label="${1#*=}"; shift ;;
+      --columns)
+        shift
+        columns=()
+        while [[ $# -gt 0 && "$1" != --* ]]; do columns+=("$1"); shift; done
+        ;;
+      --rows)
+        shift
+        rows=()
+        while [[ $# -gt 0 && "$1" != --* ]]; do rows+=("$1"); shift; done
+        ;;
+      -h|--help) usage; exit 0 ;;
+      *) die "unknown option: $1" ;;
+    esac
+  done
+}
+
+cmd="${1:-}"
+[[ -n "$cmd" ]] || { usage; exit 255; }
+shift || true
+parse_common "$@"
+
+case "$cmd" in
+  question)
+    have_gui || exit 255
+    args=(--question --title="$title" --text="$text" --width="$width")
+    if [[ -n "$ok_label" && -n "$cancel_label" ]]; then
+      args+=(--button="${ok_label}:0" --button="${cancel_label}:1")
+    elif [[ -n "$ok_label" ]]; then
+      args+=(--button="${ok_label}:0" --button=Cancel:1)
+    fi
+    run_yad "${args[@]}"
+    ;;
+  info)
+    have_gui || exit 255
+    run_yad --info --title="$title" --text="$text" --width="$width" --button=OK:0
+    ;;
+  error)
+    have_gui || exit 255
+    run_yad --error --title="$title" --text="$text" --width="$width" --button=OK:0
+    ;;
+  list)
+    have_gui || exit 255
+    [[ ${#columns[@]} -ge 1 ]] || die "list needs --columns"
+    [[ ${#rows[@]} -ge 1 ]] || die "list needs --rows"
+    args=(--list --title="$title" --text="$text" --width="$width" --height="$height" --print-column=1)
+    for c in "${columns[@]}"; do args+=(--column="$c"); done
+    args+=("${rows[@]}")
+    run_yad "${args[@]}"
+    ;;
+  radiolist)
+    have_gui || exit 255
+    [[ ${#rows[@]} -ge 3 ]] || die "radiolist needs --rows SEL KEY LABEL ..."
+    args=(
+      --list --radiolist
+      --title="$title" --text="$text"
+      --width="$width" --height="$height"
+      --hide-header --print-column=2
+      --column="" --column="" --column=""
+      "${rows[@]}"
+    )
+    out="$(run_yad "${args[@]}" || true)"
+    out="${out%%|*}"
+    [[ -n "$out" ]] || exit 1
+    printf '%s\n' "$out"
+    ;;
+  *)
+    die "unknown command: $cmd"
+    ;;
+esac

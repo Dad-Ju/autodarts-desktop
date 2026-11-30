@@ -5,7 +5,7 @@ set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 src="${root}/wiki"
-remote_url="${WIKI_REMOTE:-https://github.com/Dad-Ju/autodarts-desktop.wiki.git}"
+remote_url="${WIKI_REMOTE:-https://github.com/dartflight-labs/ad-kiosk.wiki.git}"
 tmp="$(mktemp -d)"
 cleanup() { rm -rf "$tmp"; }
 trap cleanup EXIT

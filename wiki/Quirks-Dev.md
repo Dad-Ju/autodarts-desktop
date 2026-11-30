@@ -2,9 +2,9 @@
 
 [Home](Home) · [Quirks](Quirks) · [Settings](Settings) · [Developing](Developing) · [Layout](Layout)
 
-Canonical package contract: [`quirks/README.md`](https://github.com/Dad-Ju/autodarts-desktop/blob/main/quirks/README.md). Config/API: [`share/config/README.md`](https://github.com/Dad-Ju/autodarts-desktop/blob/main/share/config/README.md).
+Canonical package contract: [`quirks/README.md`](https://github.com/dartflight-labs/ad-kiosk/blob/main/quirks/README.md). Config/API: [`share/config/README.md`](https://github.com/dartflight-labs/ad-kiosk/blob/main/share/config/README.md).
 
-**Start here for a new package:** GitHub template [Dad-Ju/ad-desktop-quirks](https://github.com/Dad-Ju/ad-desktop-quirks) → [Use this template](https://github.com/Dad-Ju/ad-desktop-quirks/generate). It ships `quirk.env`, `VERSION`, `install.sh` / `uninstall.sh` / `detect.sh`, and a sample `config.schema.json`.
+**Start here for a new package:** GitHub template [Dad-Ju/ad-kiosk-quirks](https://github.com/dartflight-labs/kiosk-quirks) → [Use this template](https://github.com/dartflight-labs/kiosk-quirks/generate). It ships `quirk.env`, `VERSION`, `install.sh` / `uninstall.sh` / `detect.sh`, and a sample `config.schema.json`.
 
 ## Core vs quirks
 
@@ -62,7 +62,7 @@ Default stays pinned. For authors/testers: Advanced → developer mode, then mar
 
 ### Community / remote
 
-1. [Use the template](https://github.com/Dad-Ju/ad-desktop-quirks/generate); set `ID` and scripts
+1. [Use the template](https://github.com/dartflight-labs/kiosk-quirks/generate); set `ID` and scripts
 2. Publish the repo; local test with Advanced → `sudo autodarts-quirks import git <url>` then `enable <id>`
 3. Open a PR/issue on autodarts-desktop with a catalog pin (`SOURCE_URL`, `GIT_COMMIT`, `VERSION`, names/summaries)
 4. Document user-facing notes in [Quirks](Quirks) when the pin lands
@@ -82,6 +82,6 @@ ISO **defaults** stay quirk-free. Do not bake new quirks into the default image.
 
 ## Related
 
-- Template: [Dad-Ju/ad-desktop-quirks](https://github.com/Dad-Ju/ad-desktop-quirks)
+- Template: [Dad-Ju/ad-kiosk-quirks](https://github.com/dartflight-labs/kiosk-quirks)
 - [Developing](Developing) — full contributor test matrix
-- [AGENTS.md](https://github.com/Dad-Ju/autodarts-desktop/blob/main/AGENTS.md)
+- [AGENTS.md](https://github.com/dartflight-labs/ad-kiosk/blob/main/AGENTS.md)

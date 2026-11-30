@@ -4,8 +4,8 @@ Thanks for helping with this hobby Autodarts kiosk. Keep changes small and testa
 
 ## Before you code
 
-- [Developing](https://github.com/Dad-Ju/autodarts-desktop/wiki/Developing) — get started, PR/release, quality, test matrix
-- [Quirks-Dev](https://github.com/Dad-Ju/autodarts-desktop/wiki/Quirks-Dev) — adding hardware/community extras
+- [Developing](https://github.com/Dad-Ju/autodarts-kiosk/wiki/Developing) — get started, PR/release, quality, test matrix
+- [Quirks-Dev](https://github.com/Dad-Ju/autodarts-kiosk/wiki/Quirks-Dev) — adding hardware/community extras
 - [AGENTS.md](AGENTS.md) — project habits (also for AI agents)
 
 ## Issues
@@ -25,7 +25,7 @@ Kiosks track `main` with fast-forward pulls. After a `VERSION` bump merges, publ
 
 ## Wiki
 
-Sources live in [`wiki/`](wiki/). Publishing to the GitHub Wiki is automatic on `main` via the `wiki-sync` Action (needs repo secret `WIKI_TOKEN` — see [Developing](https://github.com/Dad-Ju/autodarts-desktop/wiki/Developing)). Local fallback:
+Sources live in [`wiki/`](wiki/). Publishing to the GitHub Wiki is automatic on `main` via the `wiki-sync` Action (needs repo secret `WIKI_TOKEN` — see [Developing](https://github.com/Dad-Ju/autodarts-kiosk/wiki/Developing)). Local fallback:
 
 ```bash
 ./scripts/sync-wiki.sh

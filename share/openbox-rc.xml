@@ -134,9 +134,46 @@
   <menu>
     <file>menu.xml</file>
   </menu>
+  <!-- Prefer centered placement for Tools, yad, and terminal windows. -->
+  <placement>
+    <policy>Smart</policy>
+    <center>yes</center>
+    <monitor>Active</monitor>
+  </placement>
   <applications>
     <application class="[Cc]hromium.*">
       <maximized>yes</maximized>
     </application>
+    <application class="Yad" name="yad">
+      <position force="yes">
+        <x>center</x>
+        <y>center</y>
+      </position>
+    </application>
+    <application class="Xfce4-terminal" name="xfce4-terminal">
+      <position force="yes">
+        <x>center</x>
+        <y>center</y>
+      </position>
+    </application>
+    <application class="Pcmanfm" name="pcmanfm">
+      <position force="yes">
+        <x>center</x>
+        <y>center</y>
+      </position>
+    </application>
+    <application class="Mousepad" name="mousepad">
+      <position force="yes">
+        <x>center</x>
+        <y>center</y>
+      </position>
+    </application>
+    <application class="Anydesk" name="anydesk">
+      <position force="yes">
+        <x>center</x>
+        <y>center</y>
+      </position>
+    </application>
   </applications>
 </openbox_config>
+

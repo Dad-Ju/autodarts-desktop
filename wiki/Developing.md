@@ -1,15 +1,21 @@
 # Developing
 
-[Home](Home) · [Layout](Layout) · [Quirks-Dev](Quirks-Dev) · [CHANGELOG](CHANGELOG) · [CONTRIBUTING](https://github.com/Dad-Ju/autodarts-desktop/blob/main/CONTRIBUTING.md) · [AGENTS](https://github.com/Dad-Ju/autodarts-desktop/blob/main/AGENTS.md)
+[Home](Home) · [Layout](Layout) · [Quirks-Dev](Quirks-Dev) · [CHANGELOG](CHANGELOG) · [CONTRIBUTING](https://github.com/dartflight-labs/ad-kiosk/blob/main/CONTRIBUTING.md) · [AGENTS](https://github.com/dartflight-labs/ad-kiosk/blob/main/AGENTS.md)
 
 Hobby project — keep changes scoped, test on throwaway hardware/VMs, prefer quirks over core sprawl.
 
 ## Get started
 
-1. Read the [README](https://github.com/Dad-Ju/autodarts-desktop#readme) (why + quickstart) and [Layout](Layout)
+1. Read the [README](https://github.com/dartflight-labs/ad-kiosk#readme) (why + quickstart) and [Layout](Layout)
 2. Clone the repo; for ISO work see [ISO-Builder](ISO-Builder)
-3. For extras, read [Quirks](Quirks) then [Quirks-Dev](Quirks-Dev); new packages: [ad-desktop-quirks](https://github.com/Dad-Ju/ad-desktop-quirks) template
-4. Agents: follow [AGENTS.md](https://github.com/Dad-Ju/autodarts-desktop/blob/main/AGENTS.md)
+3. For extras, read [Quirks](Quirks) then [Quirks-Dev](Quirks-Dev); new packages: [ad-kiosk-quirks](https://github.com/Dad-Ju/ad-kiosk-quirks) template
+4. Agents: follow [AGENTS.md](https://github.com/dartflight-labs/ad-kiosk/blob/main/AGENTS.md)
+
+## Repo name
+
+GitHub slug: **`dartflight-labs/ad-kiosk`** (was `autodarts-desktop`). Quirk template: **`ad-kiosk-quirks`**. Product name: Autodarts Kiosk. On-disk paths stay `/opt/autodarts-runner` and `autodarts-*` CLIs.
+
+**Semver:** patch = soft only; **minor** may ship `migrations/` backend one-shots (no confirm); **major (2.x+)** = user-facing / breaking with confirm. Repo rename uses `migrations/001-rename-github-repo-urls.sh` on the **1.1.0** minor. Custom `--repo-url` forks are not rewritten. GitHub redirects the old repo names as a safety net.
 
 ## Branch / PR / release
 
@@ -69,7 +75,7 @@ Follow the checklist on [Quirks-Dev](Quirks-Dev). Prefer catalog + package over 
 - [ ] Display apply + survives login
 - [ ] Diagnostics still works if Settings is broken
 - [ ] Update from Settings (Versions → Run update) and `autodarts-update` CLI
-- [ ] Soft update (patch/minor) does not require migrations; major path prompts and uses `migrations/` when present
+- [ ] Patch = soft only; minor runs `migrations/` when present; major (2.x) prompts then migrations
 
 ## Safety
 
@@ -81,7 +87,7 @@ Follow the checklist on [Quirks-Dev](Quirks-Dev). Prefer catalog + package over 
 
 ## Docs habit
 
-- User-facing kiosk change → wiki page + root [CHANGELOG.md](https://github.com/Dad-Ju/autodarts-desktop/blob/main/CHANGELOG.md) under current `VERSION / codename`
+- User-facing kiosk change → wiki page + root [CHANGELOG.md](https://github.com/dartflight-labs/ad-kiosk/blob/main/CHANGELOG.md) under current `VERSION / codename`
 - Wiki / docs-only change → update the page **and** [wiki CHANGELOG](CHANGELOG)
 - README only for why / quickstart / version
 
@@ -101,7 +107,7 @@ Default `GITHUB_TOKEN` cannot push to `*.wiki.git`. Maintainers need a personal 
 CLI equivalent after you have the token value:
 
 ```bash
-gh secret set WIKI_TOKEN -R Dad-Ju/autodarts-desktop
+gh secret set WIKI_TOKEN -R dartflight-labs/ad-kiosk
 # paste token, then Ctrl-D
 ```
 

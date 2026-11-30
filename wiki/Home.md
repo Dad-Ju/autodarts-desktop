@@ -1,8 +1,10 @@
-# Autodarts desktop wiki
+# Autodarts Kiosk wiki
 
 Lean Autodarts board kiosk for Debian, Ubuntu, and Raspberry Pi OS. Friends power it on and play — no Linux course required.
 
-**Current release:** [1.0.1 / swiftshader](https://github.com/Dad-Ju/autodarts-desktop/blob/main/CHANGELOG.md) — see the [README](https://github.com/Dad-Ju/autodarts-desktop#readme) for why, screenshots, and quickstart.
+**Community project** ([dartflight-labs/ad-kiosk](https://github.com/dartflight-labs/ad-kiosk)) — not affiliated with Autodarts GmbH. Honor the official product: [autodarts.io](https://autodarts.io) · [play.autodarts.com](https://play.autodarts.com).
+
+**Current release:** [1.1.0 / kiosk-rename](https://github.com/dartflight-labs/ad-kiosk/blob/main/CHANGELOG.md) — see the [README](https://github.com/dartflight-labs/ad-kiosk#readme) for why, screenshots, and quickstart.
 
 ## Pages
 
@@ -13,16 +15,16 @@ Lean Autodarts board kiosk for Debian, Ubuntu, and Raspberry Pi OS. Friends powe
 | [Desktop](Desktop) | Icons, Tools, status bar, boot and updates |
 | [Settings](Settings) | Localhost Settings app (Versions, Quirks, Config, Display) |
 | [Quirks](Quirks) | User guide for hardware / community extras |
-| [Quirks-Dev](Quirks-Dev) | Package shape, catalog, API — for authors ([template](https://github.com/Dad-Ju/ad-desktop-quirks)) |
+| [Quirks-Dev](Quirks-Dev) | Package shape, catalog, API — for authors ([template](https://github.com/dartflight-labs/kiosk-quirks)) |
 | [Layout](Layout) | Repository map and external sources |
 | [Developing](Developing) | Contributor start + how to test |
 | [CHANGELOG](CHANGELOG) | Wiki / docs-only history |
 
 ## Also in the repo
 
-- Product [CHANGELOG.md](https://github.com/Dad-Ju/autodarts-desktop/blob/main/CHANGELOG.md)
-- [CONTRIBUTING.md](https://github.com/Dad-Ju/autodarts-desktop/blob/main/CONTRIBUTING.md)
-- [AGENTS.md](https://github.com/Dad-Ju/autodarts-desktop/blob/main/AGENTS.md)
-- In-tree quirk contract: [`quirks/README.md`](https://github.com/Dad-Ju/autodarts-desktop/blob/main/quirks/README.md)
+- Product [CHANGELOG.md](https://github.com/dartflight-labs/ad-kiosk/blob/main/CHANGELOG.md)
+- [CONTRIBUTING.md](https://github.com/dartflight-labs/ad-kiosk/blob/main/CONTRIBUTING.md)
+- [AGENTS.md](https://github.com/dartflight-labs/ad-kiosk/blob/main/AGENTS.md)
+- In-tree quirk contract: [`quirks/README.md`](https://github.com/dartflight-labs/ad-kiosk/blob/main/quirks/README.md)
 
-Wiki markdown is versioned under [`wiki/`](https://github.com/Dad-Ju/autodarts-desktop/tree/main/wiki). Pushes to `main` that touch `wiki/**` are published by the `wiki-sync` GitHub Action (local fallback: `./scripts/sync-wiki.sh`).
+Wiki markdown is versioned under [`wiki/`](https://github.com/dartflight-labs/ad-kiosk/tree/main/wiki). Pushes to `main` that touch `wiki/**` are published by the `wiki-sync` GitHub Action (local fallback: `./scripts/sync-wiki.sh`).

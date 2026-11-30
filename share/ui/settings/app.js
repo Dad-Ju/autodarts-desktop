@@ -4,7 +4,7 @@
 
   if (de) {
     document.documentElement.lang = "de";
-    document.getElementById("brand").textContent = "Autodarts Einstellungen";
+    document.getElementById("brand").textContent = "KioskSettings";
     document.getElementById("subtitle").textContent =
       "Versionen · Quirks · Konfiguration · Bildschirm";
     document.getElementById("tab-update").textContent = "Versionen";
@@ -15,13 +15,22 @@
     document.getElementById("update-lead").textContent =
       "Installierte Versionen und Update-Quellen.";
     document.getElementById("btn-update").textContent = "Update starten";
+    document.getElementById("btn-diagnostics").textContent = "Diagnose starten";
     document.getElementById("quirks-title").textContent = "Quirks";
     document.getElementById("quirks-lead").textContent =
-      "Builtin- und Katalog-Pakete. Aktivieren, konfigurieren oder entfernen.";
+      "Katalog-Pakete vom Quirks-Kanal. Aktivieren, konfigurieren oder Katalog aktualisieren.";
     document.getElementById("lbl-search").textContent = "Suche";
     document.getElementById("quirk-search").placeholder = "Nach ID oder Name filtern";
     document.getElementById("btn-quirks-update").textContent = "Aktivierte updaten";
-    document.getElementById("btn-import").textContent = "Quirk importieren…";
+    document.getElementById("btn-catalog-update").textContent = "Katalog aktualisieren";
+    document.getElementById("lbl-channel").textContent = "Kanal";
+    document.getElementById("btn-channel-manage").textContent = "Verwalten";
+    document.getElementById("lbl-channel-id").textContent = "Id";
+    document.getElementById("lbl-channel-name").textContent = "Name";
+    document.getElementById("lbl-channel-url").textContent = "Git-URL";
+    document.getElementById("btn-channel-add").textContent = "Kanal speichern";
+    document.getElementById("btn-channel-remove").textContent = "Auswahl entfernen";
+    document.getElementById("btn-import").textContent = "Quirk importieren";
     document.getElementById("lbl-import-kind").textContent = "Quelle";
     document.getElementById("lbl-import-src").textContent = "URL oder Pfad";
     document.getElementById("lbl-import-branch").textContent = "Git-Branch";
@@ -42,13 +51,12 @@
     document.getElementById("display-lead").textContent =
       "Monitor drehen. Touch-Matrix folgt wenn möglich.";
     document.getElementById("lbl-orientation").textContent = "Ausrichtung";
-    document.getElementById("btn-display-apply").textContent = "Übernehmen";
-    document.getElementById("dev-warn").textContent =
-      "Quirk-Entwicklermodus: Follow-latest für Remote-Quirks. Ungeprüfte Upstream-Änderungen möglich.";
+    document.querySelector('.ad-orient-label[data-orient="normal"]').textContent = "Querformat";
+    document.querySelector('.ad-orient-label[data-orient="left"]').textContent = "Hochformat links";
+    document.querySelector('.ad-orient-label[data-orient="right"]').textContent =
+      "Hochformat rechts";
+    document.querySelector('.ad-orient-label[data-orient="inverted"]').textContent = "Kopfüber";
     document.getElementById("btn-advanced").textContent = "Erweitert";
-  } else {
-    document.getElementById("dev-warn").textContent =
-      "Quirk developer mode: follow-latest for remote quirks. Unreviewed upstream changes are possible.";
   }
 
   function tokenFromLocation() {
@@ -173,16 +181,26 @@
     btn.classList.toggle("ad-btn-danger", advancedOn);
   }
 
+  function setChannelManageOpen(open) {
+    const box = document.getElementById("channel-manage");
+    const btn = document.getElementById("btn-channel-manage");
+    if (!box || !btn) return;
+    box.hidden = !open;
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
+  }
+
   function applyAdvancedVisibility() {
     updateAdvancedButton();
-    const devToggle = document.getElementById("btn-dev-toggle");
     const tools = document.getElementById("dev-tools");
-    const warn = document.getElementById("dev-warn");
+    const channelBar = document.getElementById("channel-bar");
     if (!advancedOn) {
-      devToggle.hidden = true;
       tools.hidden = true;
-      warn.hidden = true;
+      if (channelBar) channelBar.hidden = true;
       setImportOpen(false);
+      setChannelManageOpen(false);
+    } else {
+      tools.hidden = false;
+      if (channelBar) channelBar.hidden = false;
     }
   }
 
@@ -213,21 +231,26 @@
       .map(([k, v]) => `<tr><th scope="row">${k}</th><td>${v ?? "—"}</td></tr>`)
       .join("");
 
-    const orient = document.getElementById("orientation");
-    if (s.orientation && [...orient.options].some((o) => o.value === s.orientation)) {
-      orient.value = s.orientation;
-    }
+    const mode = s.orientation || "normal";
+    const radio = document.querySelector(`input[name="orientation"][value="${mode}"]`);
+    if (radio) radio.checked = true;
   }
 
   document.getElementById("btn-advanced").addEventListener("click", async () => {
     if (busy) return;
     setBusy(true);
     try {
+      const next = !advancedOn;
       await api("/api/advanced", {
         method: "POST",
-        body: JSON.stringify({ enabled: !advancedOn }),
+        body: JSON.stringify({ enabled: next }),
       });
-      await Promise.all([refreshSystem(), refreshQuirks(), refreshConfig()]);
+      // Apply flag before UI refresh so Config (REPO_BRANCH) and Quirks stay in sync.
+      advancedOn = next;
+      applyAdvancedVisibility();
+      await refreshSystem();
+      await Promise.all([refreshQuirks(), refreshConfig()]);
+      if (advancedOn) await refreshChannels();
     } catch (e) {
       setStatus(e.message, "err");
     } finally {
@@ -249,6 +272,34 @@
     }
   });
 
+  document.getElementById("btn-diagnostics").addEventListener("click", async () => {
+    if (busy) return;
+    const box = document.getElementById("update-log");
+    setBusy(true);
+    try {
+      const r = await api("/api/diagnostics/run", { method: "POST", body: "{}" });
+      if (r && r.ok) {
+        log(
+          box,
+          t(
+            "Diagnostics opened in a terminal window.",
+            "Diagnose in einem Terminalfenster geöffnet."
+          )
+        );
+      } else {
+        log(
+          box,
+          (r && (r.stderr || r.stdout)) ||
+            t("Could not start diagnostics.", "Diagnose konnte nicht gestartet werden.")
+        );
+      }
+    } catch (e) {
+      log(box, e.message);
+    } finally {
+      setBusy(false);
+    }
+  });
+
   function parseQuirksPayload(data) {
     if (Array.isArray(data.items)) {
       if (typeof data.advanced_mode === "boolean") advancedOn = data.advanced_mode;
@@ -257,6 +308,7 @@
         rows: data.items.map((it) => ({
           id: it.id,
           name: (de && it.name_de) || it.name || it.id,
+          summary: (de && it.summary_de) || it.summary || "",
           catalog: it.catalog || "—",
           installed: it.installed || "",
           enabled: it.enabled ? "1" : "0",
@@ -316,7 +368,8 @@
     const tbody = document.querySelector("#quirks-table tbody");
     tbody.innerHTML = "";
     for (const row of sortQuirksRows(quirksCache)) {
-      const hay = `${row.id} ${row.name} ${row.source} ${row.git_branch}`.toLowerCase();
+      const hay =
+        `${row.id} ${row.name} ${row.summary || ""} ${row.source} ${row.git_branch}`.toLowerCase();
       if (q && !hay.includes(q)) continue;
       const tr = document.createElement("tr");
       const enabled = row.enabled === "1";
@@ -324,9 +377,12 @@
       const present = quirkIsPresent(row);
       const branchNote =
         advancedOn && row.git_branch ? ` <span class="ad-muted">(${row.git_branch})</span>` : "";
+      const summaryHtml = row.summary
+        ? `<div class="ad-muted" style="font-size:0.9em;margin-top:0.2em">${row.summary}</div>`
+        : "";
       tr.innerHTML = `
         <td><code>${row.id}</code></td>
-        <td>${row.name}${branchNote}</td>
+        <td>${row.name}${branchNote}${summaryHtml}</td>
         <td>${row.catalog}</td>
         <td>${row.installed || "—"}</td>
         <td><span class="ad-badge ${enabled ? "ad-badge-ok" : "ad-badge-off"}">${
@@ -447,7 +503,7 @@
     btn.setAttribute("aria-expanded", open ? "true" : "false");
     btn.textContent = open
       ? t("Hide import", "Import ausblenden")
-      : t("Import quirk…", "Quirk importieren…");
+      : t("Import quirk", "Quirk importieren");
   }
 
   function syncImportBranchVisibility() {
@@ -463,23 +519,161 @@
       advancedOn = data.advanced_mode;
       applyAdvancedVisibility();
     }
-    const warn = document.getElementById("dev-warn");
-    const tools = document.getElementById("dev-tools");
-    const toggle = document.getElementById("btn-dev-toggle");
-    const quirkDev = parsed.dev === "1";
-    toggle.hidden = !advancedOn;
-    tools.hidden = !advancedOn;
-    warn.hidden = !(advancedOn && quirkDev);
     if (!advancedOn) setImportOpen(false);
-    toggle.textContent = quirkDev
-      ? t("Disable quirk developer mode", "Quirk-Entwicklermodus aus")
-      : t("Enable quirk developer mode", "Quirk-Entwicklermodus an");
-    toggle.dataset.on = quirkDev ? "1" : "0";
-    toggle.classList.toggle("ad-btn-danger", quirkDev);
+    if (advancedOn) refreshChannels().catch(() => {});
     renderQuirksTable();
   }
 
+  async function refreshChannels() {
+    const data = await api("/api/quirks/channels");
+    const sel = document.getElementById("channel-select");
+    const refEl = document.getElementById("channel-ref");
+    if (!sel) return;
+    const channels = Array.isArray(data.channels) ? data.channels : [];
+    const active = data.active || "";
+    sel.innerHTML = channels
+      .map(
+        (c) =>
+          `<option value="${escapeAttr(c.id)}" ${c.id === active ? "selected" : ""}>${escapeHtml(
+            c.name || c.id
+          )}</option>`
+      )
+      .join("");
+    if (refEl) {
+      const shortRef = (data.quirks_ref || "").slice(0, 12);
+      refEl.textContent = shortRef
+        ? `QUIRKS_REF ${shortRef}… · ${data.quirks_url || ""}`
+        : data.quirks_url || "";
+    }
+  }
+
+  function escapeHtml(s) {
+    return String(s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+  function escapeAttr(s) {
+    return escapeHtml(s).replace(/'/g, "&#39;");
+  }
+
   document.getElementById("quirk-search").addEventListener("input", renderQuirksTable);
+  document.getElementById("btn-channel-manage").addEventListener("click", () => {
+    const box = document.getElementById("channel-manage");
+    setChannelManageOpen(box.hidden);
+  });
+  document.getElementById("channel-select").addEventListener("change", async () => {
+    if (busy || !advancedOn) return;
+    const id = document.getElementById("channel-select").value;
+    if (!id) return;
+    if (
+      !confirm(
+        t("Switch quirks channel and sync catalog?", "Quirks-Kanal wechseln und Katalog syncen?")
+      )
+    ) {
+      await refreshChannels();
+      return;
+    }
+    const box = document.getElementById("quirks-log");
+    setBusy(true);
+    try {
+      const r = await api("/api/quirks/channel-use", {
+        method: "POST",
+        body: JSON.stringify({ id }),
+      });
+      await followJob(r.job_id, box, () => Promise.all([refreshQuirks(), refreshChannels()]));
+    } catch (e) {
+      log(box, e.message);
+      await refreshChannels();
+    } finally {
+      setBusy(false);
+    }
+  });
+  document.getElementById("btn-channel-add").addEventListener("click", async () => {
+    if (busy || !advancedOn) return;
+    const id = document.getElementById("channel-new-id").value.trim();
+    const name = document.getElementById("channel-new-name").value.trim() || id;
+    const url = document.getElementById("channel-new-url").value.trim();
+    const box = document.getElementById("quirks-log");
+    if (!id || !url) {
+      log(box, t("Need id and git URL.", "Id und Git-URL nötig."));
+      return;
+    }
+    setBusy(true);
+    try {
+      await api("/api/quirks/channel-add", {
+        method: "POST",
+        body: JSON.stringify({ id, name, url }),
+      });
+      document.getElementById("channel-new-id").value = "";
+      document.getElementById("channel-new-name").value = "";
+      document.getElementById("channel-new-url").value = "";
+      await refreshChannels();
+    } catch (e) {
+      log(box, e.message);
+    } finally {
+      setBusy(false);
+    }
+  });
+  document.getElementById("btn-channel-remove").addEventListener("click", async () => {
+    if (busy || !advancedOn) return;
+    const id = document.getElementById("channel-select").value;
+    const box = document.getElementById("quirks-log");
+    if (!id || id === "official") {
+      log(box, t("Pick a non-official channel to remove.", "Anderen Kanal als Official wählen."));
+      return;
+    }
+    setBusy(true);
+    try {
+      await api("/api/quirks/channel-remove", {
+        method: "POST",
+        body: JSON.stringify({ id }),
+      });
+      await refreshChannels();
+    } catch (e) {
+      log(box, e.message);
+    } finally {
+      setBusy(false);
+    }
+  });
+  document.getElementById("btn-catalog-update").addEventListener("click", async () => {
+    if (busy) return;
+    const box = document.getElementById("quirks-log");
+    const btn = document.getElementById("btn-catalog-update");
+    setBusy(true);
+    setStatus(t("Updating quirks catalog…", "Quirks-Katalog wird aktualisiert…"), "warn");
+    log(box, t("Updating quirks catalog…", "Quirks-Katalog wird aktualisiert…"));
+    try {
+      const r = await api("/api/quirks/catalog-update", { method: "POST", body: "{}" });
+      await followJob(r.job_id, box, async (job) => {
+        await Promise.all([refreshQuirks(), advancedOn ? refreshChannels() : Promise.resolve()]);
+        if (job && job.ok) {
+          setStatus(t("Catalog updated", "Katalog aktualisiert"), "ok");
+          log(box, t("Catalog update succeeded.", "Katalog-Update erfolgreich."));
+          if (btn) {
+            const prev = btn.textContent;
+            btn.textContent = t("Catalog updated", "Katalog aktualisiert");
+            setTimeout(() => {
+              btn.textContent = prev;
+            }, 2500);
+          }
+        } else {
+          const code = job && job.code != null ? ` (exit ${job.code})` : "";
+          setStatus(
+            t(`Catalog update failed${code}`, `Katalog-Update fehlgeschlagen${code}`),
+            "err"
+          );
+          log(box, t(`Catalog update failed${code}`, `Katalog-Update fehlgeschlagen${code}`));
+        }
+      });
+    } catch (e) {
+      setStatus(e.message || t("Catalog update failed", "Katalog-Update fehlgeschlagen"), "err");
+      log(box, e.message);
+    } finally {
+      setBusy(false);
+    }
+  });
   document.getElementById("btn-quirks-update").addEventListener("click", async () => {
     if (busy) return;
     const box = document.getElementById("quirks-log");
@@ -491,16 +685,6 @@
       log(box, e.message);
     } finally {
       setBusy(false);
-    }
-  });
-  document.getElementById("btn-dev-toggle").addEventListener("click", async () => {
-    if (busy || !advancedOn) return;
-    const on = document.getElementById("btn-dev-toggle").dataset.on === "1";
-    try {
-      await api("/api/quirks/dev-mode", { method: "POST", body: JSON.stringify({ enabled: !on }) });
-      await refreshQuirks();
-    } catch (e) {
-      log(document.getElementById("quirks-log"), e.message);
     }
   });
   document.getElementById("btn-import").addEventListener("click", () => {
@@ -687,17 +871,18 @@
   document.getElementById("btn-config-export").addEventListener("click", async () => {
     if (busy) return;
     const box = document.getElementById("config-log");
+    setBusy(true);
     try {
-      const data = await api("/api/config/export");
-      const blob = new Blob([JSON.stringify(data, null, 2) + "\n"], { type: "application/json" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = "autodarts-settings.json";
-      a.click();
-      URL.revokeObjectURL(a.href);
-      log(box, t("Exported autodarts-settings.json", "autodarts-settings.json exportiert"));
+      const r = await api("/api/config/export", {
+        method: "POST",
+        body: "{}",
+      });
+      const path = (r && r.path) || "~/Tools/export/autodarts-settings-….json";
+      log(box, t(`Exported to ${path}`, `Exportiert nach ${path}`));
     } catch (e) {
       log(box, e.message);
+    } finally {
+      setBusy(false);
     }
   });
 
@@ -717,14 +902,25 @@
         method: "POST",
         body: JSON.stringify(payload),
       });
-      log(
-        box,
-        t(
-          `Imported settings (${(result.quirks_imported || []).length} quirk configs).`,
-          `Einstellungen importiert (${(result.quirks_imported || []).length} Quirk-Konfigs).`
-        )
+      const nCfg = (result.quirks_imported || []).length;
+      const en = result.enabled_quirks || null;
+      let msg = t(
+        `Imported settings (${nCfg} quirk configs).`,
+        `Einstellungen importiert (${nCfg} Quirk-Konfigs).`
       );
-      await Promise.all([refreshConfig(), refreshSystem()]);
+      if (en) {
+        const nEn = (en.enabled || []).length;
+        const nDis = (en.disabled || []).length;
+        const nErr = (en.errors || []).length;
+        msg +=
+          " " +
+          t(
+            `Active quirks: ${nEn} on, ${nDis} off` + (nErr ? `, ${nErr} failed` : "") + ".",
+            `Aktive Quirks: ${nEn} an, ${nDis} aus` + (nErr ? `, ${nErr} fehlgeschlagen` : "") + "."
+          );
+      }
+      log(box, msg);
+      await Promise.all([refreshConfig(), refreshSystem(), refreshQuirks()]);
     } catch (e) {
       log(box, e.message);
     } finally {
@@ -732,34 +928,44 @@
     }
   });
 
-  document.getElementById("btn-display-apply").addEventListener("click", async () => {
-    if (busy) return;
+  async function applyOrientation(orientation, opts = {}) {
+    const silent = Boolean(opts.silent);
     const box = document.getElementById("display-log");
-    const orientation = document.getElementById("orientation").value;
+    if (busy) return;
     setBusy(true);
     try {
       const r = await api("/api/display", {
         method: "POST",
         body: JSON.stringify({ orientation }),
       });
-      if (r.ok) log(box, t("Applied.", "Übernommen."));
-      else
+      if (r.ok) {
+        if (!silent) log(box, t("Applied.", "Übernommen."));
+      } else {
         log(
           box,
           r.stderr || r.stdout || t("Display change failed.", "Bildschirmänderung fehlgeschlagen.")
         );
+      }
       await refreshSystem();
     } catch (e) {
       log(box, e.message);
     } finally {
       setBusy(false);
     }
+  }
+
+  document.querySelectorAll('input[name="orientation"]').forEach((input) => {
+    input.addEventListener("change", () => {
+      if (!input.checked) return;
+      applyOrientation(input.value);
+    });
   });
 
   async function boot() {
     try {
       await refreshSystem();
       await Promise.all([refreshConfig(), refreshQuirks()]);
+      if (advancedOn) await refreshChannels();
       setStatus(t("Connected (localhost)", "Verbunden (localhost)"), "ok");
     } catch (e) {
       setStatus(e.message, "err");

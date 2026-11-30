@@ -1,5 +1,5 @@
 {
-  "name": "autodarts-desktop",
+  "name": "autodarts-kiosk",
   "private": true,
   "description": "Dev-only formatters for Settings UI and JSON schemas. Not installed on the kiosk.",
   "scripts": {

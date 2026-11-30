@@ -109,11 +109,13 @@ if [[ -n "$chrome" ]]; then
   # Dedicated profile so Settings never touches the kiosk Chromium profile.
   profile="${home}/.config/autodarts-settings-chromium"
   install -d -o "$KIOSK_USER" -g "$(id -gn "$KIOSK_USER")" "$profile"
+  # --password-store=basic avoids gnome-keyring / kwallet unlock prompts on the kiosk.
   run_ui "$chrome" \
     --user-data-dir="$profile" \
     --no-first-run \
     --disable-extensions \
     --disable-sync \
+    --password-store=basic \
     --app="$URL" || true
 else
   echo "chromium is required for Settings" >&2

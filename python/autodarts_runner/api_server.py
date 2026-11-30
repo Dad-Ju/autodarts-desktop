@@ -212,6 +212,9 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/quirks":
                 self._json(HTTPStatus.OK, actions.quirks_list())
                 return
+            if path == "/api/quirks/channels":
+                self._json(HTTPStatus.OK, actions.quirks_channels())
+                return
 
             self._json(HTTPStatus.NOT_FOUND, {"error": "not found"})
         except SecurityError as exc:
@@ -319,6 +322,38 @@ class Handler(BaseHTTPRequestHandler):
                 )
                 self._json(HTTPStatus.ACCEPTED, {"job_id": job_id})
                 return
+            if path == "/api/quirks/catalog-update":
+                job_id = jobs.start_command_job(
+                    "catalog-update",
+                    [str(INSTALL_ROOT / "bin" / "autodarts-quirks"), "catalog-update"],
+                    timeout=1800,
+                )
+                self._json(HTTPStatus.ACCEPTED, {"job_id": job_id})
+                return
+            if path == "/api/quirks/channel-use":
+                cid = str((body or {}).get("id", ""))
+                job_id = jobs.start_command_job(
+                    f"channel-use {cid}",
+                    [str(INSTALL_ROOT / "bin" / "autodarts-quirks"), "channel-use", cid],
+                    timeout=600,
+                )
+                self._json(HTTPStatus.ACCEPTED, {"job_id": job_id})
+                return
+            if path == "/api/quirks/channel-add":
+                cid = str((body or {}).get("id", ""))
+                name = str((body or {}).get("name", "") or cid)
+                url = str((body or {}).get("url", ""))
+                self._json(HTTPStatus.OK, actions.quirks_channel_add(cid, name, url))
+                return
+            if path == "/api/quirks/channel-remove":
+                cid = str((body or {}).get("id", ""))
+                self._json(HTTPStatus.OK, actions.quirks_channel_remove(cid))
+                return
+            if path == "/api/config/export":
+                # Write to ~/Tools (avoids Chromium download UI in kiosk mode).
+                name = str((body or {}).get("filename") or "autodarts-settings.json")
+                self._json(HTTPStatus.OK, config_store.export_settings_file(name))
+                return
             if path == "/api/config/import":
                 if not isinstance(body, dict):
                     raise ValueError("object required")
@@ -335,6 +370,9 @@ class Handler(BaseHTTPRequestHandler):
                     timeout=1800,
                 )
                 self._json(HTTPStatus.ACCEPTED, {"job_id": job_id})
+                return
+            if path == "/api/diagnostics/run":
+                self._json(HTTPStatus.OK, actions.diagnostics_launch())
                 return
 
             self._json(HTTPStatus.NOT_FOUND, {"error": "not found"})

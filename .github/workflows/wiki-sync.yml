@@ -37,5 +37,5 @@ jobs:
           GIT_COMMITTER_NAME: autodarts-wiki-sync
           GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
         run: |
-          export WIKI_REMOTE="https://x-access-token:${WIKI_TOKEN}@github.com/Dad-Ju/autodarts-desktop.wiki.git"
+          export WIKI_REMOTE="https://x-access-token:${WIKI_TOKEN}@github.com/${{ github.repository }}.wiki.git"
           ./scripts/sync-wiki.sh

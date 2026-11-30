@@ -1,0 +1,11 @@
+#!/bin/bash
+# Tools → Diagnostics: run diagnostics in a terminal; keep the shell only on failure.
+set -u
+ec=0
+/usr/local/bin/autodarts-diagnostics "$@" || ec=$?
+if [[ "$ec" -ne 0 ]]; then
+  echo
+  echo "Diagnostics exited with status ${ec}."
+  read -r -p "Press Enter to close… " _ || true
+fi
+exit "$ec"

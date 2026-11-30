@@ -14,7 +14,7 @@ MT7601U=0
 BETA=0
 UVC=0
 DARTS_HUB=0
-REPO_URL="https://github.com/Dad-Ju/autodarts-desktop.git"
+REPO_URL="https://github.com/dartflight-labs/ad-kiosk.git"
 
 usage() {
   cat <<'EOF'
@@ -29,7 +29,7 @@ Optional flags below are still written into the image when you want a preseeded 
   --beta         Autodarts beta track
   --uvc          Camera bandwidth helper
   --darts-hub    Darts-Hub
-  --repo-url URL Kiosk git remote (default Dad-Ju/autodarts-desktop)
+  --repo-url URL Kiosk git remote (default Dad-Ju/autodarts-kiosk)
   -h, --help     Show this help
 EOF
 }
