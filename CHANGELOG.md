@@ -4,9 +4,17 @@ All notable changes to this project are documented here.
 
 Format: `MAJOR.MINOR.PATCH / codename` — the codename is a short label for what the release is about.
 
+## 1.1.1 / updater-reexec
+
+### Fixed
+
+- After pull, if `modules/update.sh` changed, re-exec apply once so new migration logic runs (fixes 1.0.x→1.1.0 soft-only path that left `REPO_URL` / Editor behind)
+- Migration **ledger** `/var/lib/autodarts-runner/migrations.done`: fresh setup seeds all current scripts as done; updates run only missing entries
+- Soft apply refreshes Tools (Editor / mousepad) and ensures `yad`
+
 ## 1.1.0 / kiosk-rename
 
-Backend / infra minor (not a user-facing 2.x break). Migrations run on **minor** bumps; **major** (2.x+) stays for user-facing breaking changes with confirm.
+Backend / infra minor (not a user-facing 2.x break). Migrations use the **ledger** (seed on setup, run when missing); **major** (2.x+) stays for user-facing breaking changes with confirm.
 
 ### Changed
 

@@ -18,7 +18,7 @@
 | `share/config/` | Core schema + API docs |
 | `quirks/` | Catalog + builtin packages |
 | [ad-kiosk-quirks](https://github.com/Dad-Ju/ad-kiosk-quirks) | External GitHub template for new quirks |
-| `migrations/` | Ordered hooks for **major** updates only |
+| `migrations/` | Ordered one-shots; ledger `migrations.done` (seed on setup, run when missing) |
 | `iso/` | Netinst rebuild, preseed, firstboot, Linux + Windows builders |
 | `wiki/` | GitHub Wiki source (`wiki-sync` Action on `main`; local `scripts/sync-wiki.sh`) |
 | `.github/workflows/` | `quality` CI + `wiki-sync` |

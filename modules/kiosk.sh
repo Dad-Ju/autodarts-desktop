@@ -191,6 +191,19 @@ EOF
   # Prefer our X11 unit over getty autologin on tty1 (AnyDesk needs Type=x11).
   systemctl disable getty@tty1.service >/dev/null 2>&1 || true
   systemctl enable autodarts-xsession.service >/dev/null 2>&1 || warn "autodarts-xsession was not enabled"
+
+  # Bridge for older in-memory updaters that soft-apply this new kiosk.sh after a
+  # pull but never re-exec: run any migrations missing from migrations.done.
+  if [[ "${AUTODARTS_IN_MIGRATE:-0}" != 1 && -f "${ROOT}/modules/update.sh" ]]; then
+    AUTODARTS_IN_MIGRATE=1
+    # shellcheck source=/dev/null
+    source "${ROOT}/modules/common.sh"
+    # shellcheck source=/dev/null
+    source "${ROOT}/modules/update.sh"
+    if declare -F run_pending_migrations >/dev/null 2>&1; then
+      run_pending_migrations || warn "Pending migrations reported errors"
+    fi
+  fi
 }
 
 # The machine is usually off, so cleanup runs at boot instead of on a weekly timer.

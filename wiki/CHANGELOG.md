@@ -4,6 +4,10 @@ Documentation-only history for pages under [`wiki/`](https://github.com/dartflig
 
 When you change a wiki page, append a short entry here in the same PR. Merges to `main` that touch `wiki/**` are published to the GitHub Wiki by the `wiki-sync` Action.
 
+## 2026-11-30 — 1.1.1 updater re-exec / migrations.done
+
+- [Desktop](Desktop) / [Developing](Developing) / [Layout](Layout): ledger `migrations.done` (seed on setup, run when missing); re-exec apply when `update.sh` changes
+
 ## 2026-11-30 — 1.1.0 Settings / quirks channel
 
 - Rewrite [Settings](Settings) for left nav, Display icons, export/`enabled_quirks`, yad dialogs, screenshots under `dartflight-labs/ad-kiosk`

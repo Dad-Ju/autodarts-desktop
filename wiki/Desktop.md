@@ -44,9 +44,8 @@ GUI prompts use **yad** through `autodarts-dialog` (opens centered). Diagnostics
 
 Root [`VERSION`](https://github.com/dartflight-labs/ad-kiosk/blob/main/VERSION) is `MAJOR.MINOR.PATCH`. On boot, `setup.sh boot`:
 
-- **PATCH** — checkout and soft apply
-- **MINOR** — checkout, run [`migrations/`](https://github.com/dartflight-labs/ad-kiosk/tree/main/migrations) (backend one-shots), soft apply
-- **MAJOR (2.x+)** — pending flag; confirm in Settings (or boot dialog); next reboot runs migrations then full setup
+- **PATCH / MINOR** — checkout; run any [`migrations/`](https://github.com/dartflight-labs/ad-kiosk/tree/main/migrations) **missing** from `/var/lib/autodarts-runner/migrations.done`; soft apply. Fresh setup **seeds** the ledger so shipped scripts are skipped on new boards. If `update.sh` changed in the pull, apply re-execs once under the new updater.
+- **MAJOR (2.x+)** — pending flag; confirm in Settings (or boot dialog); next reboot runs pending migrations then full setup
 - Then update enabled quirks and the Autodarts board
 
 Default `REPO_URL` is `https://github.com/dartflight-labs/ad-kiosk.git` (legacy `…/autodarts-desktop.git` is rewritten on update). Forks: `--repo-url` at setup/ISO or Settings → Config.
