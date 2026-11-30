@@ -12,6 +12,7 @@ Quirks are **optional extras** — hardware helpers and community tools that are
 | `darts-hub` | Darts-Hub extension manager + desktop icon | Downloads installer at enable time |
 | `ax900` | UGREEN AX900 / AIC8800D80 Wi-Fi driver | Secure Boot off; use Ethernet for install/first setup if this is the only NIC |
 | `mt7601u` | MT7601U Wi-Fi firmware (`firmware-misc-nonfree`) | Same Ethernet caveat if it is the only NIC |
+| `chromium-swiftshader` | Software WebGL2 (SwiftShader) for VMs / bad GPUs | Restart Chrome after enable; slower than real GPU |
 
 ## How to enable
 

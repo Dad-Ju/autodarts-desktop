@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 
 Format: `MAJOR.MINOR.PATCH / codename` — the codename is a short label for what the release is about.
 
+## 1.0.1 / swiftshader
+
+### Added
+
+- Builtin quirk `chromium-swiftshader` — Chromium flags for software WebGL2 on VMs / blocklisted GPUs (`--ignore-gpu-blocklist`, SwiftShader via ANGLE); `autodarts-chrome` reads `CHROMIUM_SWIFTSHADER=1` from conf.d
+
 ## 1.0.0 / quirks
 
 First feature-complete quirks + Settings release (`VERSION` = 1.0.0).

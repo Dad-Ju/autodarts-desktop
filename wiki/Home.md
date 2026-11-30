@@ -2,7 +2,7 @@
 
 Lean Autodarts board kiosk for Debian, Ubuntu, and Raspberry Pi OS. Friends power it on and play — no Linux course required.
 
-**Current release:** [1.0.0 / quirks](https://github.com/Dad-Ju/autodarts-desktop/blob/main/CHANGELOG.md) — see the [README](https://github.com/Dad-Ju/autodarts-desktop#readme) for why, screenshots, and quickstart.
+**Current release:** [1.0.1 / swiftshader](https://github.com/Dad-Ju/autodarts-desktop/blob/main/CHANGELOG.md) — see the [README](https://github.com/Dad-Ju/autodarts-desktop#readme) for why, screenshots, and quickstart.
 
 ## Pages
 

@@ -39,7 +39,7 @@ Board page with status bar:
 
 ## Version
 
-**1.0.0 / quirks** — quirks catalog, Settings app, first-boot quirk wizard, vanilla default ISO.
+**1.0.1 / swiftshader** — builtin `chromium-swiftshader` quirk for VM / software WebGL2; see [CHANGELOG](CHANGELOG.md).
 
 See [CHANGELOG.md](CHANGELOG.md) for the full notes.
 
