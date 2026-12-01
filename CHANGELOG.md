@@ -8,7 +8,7 @@ Format: `MAJOR.MINOR.PATCH / codename` — the codename is a short label for wha
 
 ### Fixed
 
-- Quirk `ARCHES` values with quotes (e.g. `ARCHES='''amd64 arm64'''`) no longer fail the arch gate on amd64/arm64
+- Quirk `ARCHES` values with quotes (e.g. `ARCHES="amd64 arm64"`) no longer fail the arch gate on amd64/arm64
 
 ## 1.2.0 / multi-arch-installers
 
