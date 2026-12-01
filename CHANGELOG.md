@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 
 Format: `MAJOR.MINOR.PATCH / codename` — the codename is a short label for what the release is about.
 
+## 1.2.1 / quirk-arches
+
+### Fixed
+
+- Quirk `ARCHES` values with quotes (e.g. `ARCHES="amd64 arm64"`) no longer fail the arch gate on amd64/arm64
+
 ## 1.2.0 / multi-arch-installers
 
 ### Added

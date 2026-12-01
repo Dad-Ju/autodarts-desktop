@@ -59,14 +59,26 @@ quirk_host_arch() {
   esac
 }
 
+# Strip wrapping quotes from a catalog .env value (grep/cut keeps them).
+quirk_strip_env_quotes() {
+  local v="${1:-}"
+  v="${v#\'}"
+  v="${v%\'}"
+  v="${v#\"}"
+  v="${v%\"}"
+  printf '%s' "$v"
+}
+
 # True if ARCHES (space/comma separated) is empty (all) or contains host arch.
 quirk_arch_supported() {
   local arches="${1:-}"
   local host want
   host="$(quirk_host_arch)"
+  arches="$(quirk_strip_env_quotes "$arches")"
   arches="${arches//,/ }"
   [[ -z "${arches// /}" ]] && return 0
   for want in $arches; do
+    want="$(quirk_strip_env_quotes "$want")"
     [[ "$want" == "$host" ]] && return 0
   done
   return 1
@@ -78,6 +90,7 @@ quirk_catalog_arches() {
   cat="$(quirk_catalog_file "$id" 2>/dev/null || true)"
   if [[ -n "$cat" && -f "$cat" ]]; then
     arches="$(grep -E '^ARCHES=' "$cat" 2>/dev/null | tail -n 1 | cut -d= -f2- || true)"
+    arches="$(quirk_strip_env_quotes "$arches")"
   fi
   if [[ -z "${arches// /}" ]]; then
     quirks_refresh_paths
@@ -86,6 +99,7 @@ quirk_catalog_arches() {
       "${QUIRKS_IMPORTED_DIR}/${id}/quirk.env"; do
       if [[ -f "$pkg" ]]; then
         arches="$(grep -E '^ARCHES=' "$pkg" 2>/dev/null | tail -n 1 | cut -d= -f2- || true)"
+        arches="$(quirk_strip_env_quotes "$arches")"
         [[ -n "${arches// /}" ]] && break
       fi
     done
@@ -503,7 +517,7 @@ lines = [
     f"SUMMARY_DE={q(entry.get('summary_de') or '')}",
     f"REBOOT_REQUIRED={1 if entry.get('reboot_required') else 0}",
     f"ETA_MINUTES={int(entry.get('eta_minutes') or 5)}",
-    f"ARCHES={arches_s}",
+    f"ARCHES={q(arches_s)}",
     "",
 ]
 open(dest, "w", encoding="utf-8").write("\n".join(lines))
