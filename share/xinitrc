@@ -15,7 +15,16 @@ xset s off
 xset -dpms
 xset s noblank
 xsetroot -solid '#1c1c1c'
-if command -v unclutter >/dev/null 2>&1; then
+# Quirk drop-ins (e.g. touch-osk → TOUCH_OSK=1). Unclutter steals touch taps.
+TOUCH_OSK=0
+if [ -d /etc/autodarts-runner.conf.d ]; then
+  for conf in /etc/autodarts-runner.conf.d/*.conf; do
+    [ -f "$conf" ] || continue
+    # shellcheck disable=SC1090
+    . "$conf" 2>/dev/null || true
+  done
+fi
+if [ "${TOUCH_OSK:-0}" != 1 ] && command -v unclutter >/dev/null 2>&1; then
   unclutter -idle 0.5 -root >/dev/null 2>&1 &
 fi
 # PipeWire is the user session's audio server. Starting another copy here

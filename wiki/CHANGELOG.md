@@ -4,6 +4,10 @@ Documentation-only history for pages under [`wiki/`](https://github.com/dartflig
 
 When you change a wiki page, append a short entry here in the same PR. Merges to `main` that touch `wiki/**` are published to the GitHub Wiki by the `wiki-sync` Action.
 
+## 2026-12-04 — touch-osk + board-lan catalog rows
+
+- [Quirks](Quirks): document `touch-osk` and `board-lan`
+
 ## 2026-11-30 — 1.2.0 multi-arch installers + Recommended Quirks
 
 - [ISO-Builder](ISO-Builder): bootstrap ISO (clone `--repo-url` on firstboot), amd64 + Pi `--arm64`/`--both`, `SHA256SUMS`, CI rebuild only when `iso/` changes

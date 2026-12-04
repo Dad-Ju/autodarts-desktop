@@ -304,9 +304,11 @@ EOF
   install -d -o "$KIOSK_USER" -g "$(kiosk_group)" \
     "${home}/.config/libfm" \
     "${home}/.config/pcmanfm/default"
+  # single_click=1: one tap/click opens desktop icons (needed for touchscreens).
   cat >"${home}/.config/libfm/libfm.conf" <<'EOF'
 [config]
 quick_exec=1
+single_click=1
 
 [ui]
 big_icon_size=88
@@ -314,6 +316,7 @@ EOF
   cat >"${home}/.config/pcmanfm/default/pcmanfm.conf" <<'EOF'
 [config]
 quick_exec=1
+single_click=1
 EOF
   install -d -o "$KIOSK_USER" -g "$(kiosk_group)" "${home}/.config/gtk-3.0"
   cat >"${home}/.config/gtk-3.0/settings.ini" <<'EOF'

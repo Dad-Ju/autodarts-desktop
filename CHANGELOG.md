@@ -4,6 +4,13 @@ All notable changes to this project are documented here.
 
 Format: `MAJOR.MINOR.PATCH / codename` — the codename is a short label for what the release is about.
 
+## 1.2.2 / touch-osk-hooks
+
+### Added
+
+- Desktop `single_click=1` (one tap/click opens icons — needed for touchscreens)
+- Soft hooks for the **touch-osk** quirk: skip `unclutter` when `TOUCH_OSK=1`, Chromium `--touch-events=enabled`, re-apply tint2 OSK button after `install_status`
+
 ## 1.2.1 / quirk-arches
 
 ### Fixed
