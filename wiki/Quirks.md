@@ -9,7 +9,8 @@ Quirks are **optional extras** — hardware helpers and community tools that are
 | Id | What | Arches | Notes |
 | --- | --- | --- | --- |
 | `uvc` | Camera bandwidth helper (Autodarts UVC patch) | amd64, arm64 | Secure Boot must be off |
-| `darts-hub` | Darts-Hub extension manager + desktop icon | amd64, arm64 | Downloads installer at enable time |
+| `darts-hub` | Darts-Hub 1.x extension manager + desktop icon | amd64, arm64 | Downloads installer at enable time |
+| `darts-hub-2` | Darts-Hub 2.0 beta (GUI) + desktop icon | amd64, arm64 | Separate from `darts-hub`; don’t enable both |
 | `ax900` | UGREEN AX900 / AIC8800D80 Wi-Fi driver | amd64 | Secure Boot off; Ethernet for install if this is the only NIC |
 | `mt7601u` | MT7601U Wi-Fi firmware (`firmware-misc-nonfree`) | amd64, arm64 | Ethernet caveat if it is the only NIC |
 | `chromium-swiftshader` | Software WebGL2 (SwiftShader) for VMs / bad GPUs | amd64 | Restart Chrome after enable; not for Pi |
