@@ -43,6 +43,10 @@ if [[ "${CHROMIUM_SWIFTSHADER:-0}" == 1 ]]; then
     --use-angle=swiftshader
   )
 fi
+chromium_touch_flags=()
+if [[ "${TOUCH_OSK:-0}" == 1 ]]; then
+  chromium_touch_flags=(--touch-events=enabled)
+fi
 
 board_ready() {
   local config="${HOME}/.config/autodarts/config.toml"
@@ -166,6 +170,7 @@ if [[ "$running" -eq 1 ]]; then
     --start-maximized \
     --disk-cache-size=104857600 \
     "${chromium_gpu_flags[@]}" \
+    "${chromium_touch_flags[@]}" \
     --user-data-dir="$PROFILE" \
     "$TARGET_URL"
 fi
@@ -220,5 +225,6 @@ exec "$CHROME" \
   --start-maximized \
   --disk-cache-size=104857600 \
   "${chromium_gpu_flags[@]}" \
+  "${chromium_touch_flags[@]}" \
   --user-data-dir="$PROFILE" \
   "$TARGET_URL"

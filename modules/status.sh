@@ -49,6 +49,10 @@ install_status() {
   install -d -o "$KIOSK_USER" -g "$(kiosk_group)" "${home}/.config/tint2"
   install -m 0644 -o "$KIOSK_USER" -g "$(kiosk_group)" \
     "${ROOT}/share/tint2rc" "${home}/.config/tint2/tint2rc"
+  # Quirk hook (touch-osk): re-inject OSK tint2 button after soft-apply rewrite.
+  if [[ -x /usr/local/bin/autodarts-touch-osk-apply ]]; then
+    run_as "$KIOSK_USER" env HOME="$home" /usr/local/bin/autodarts-touch-osk-apply || true
+  fi
   install_wallpapers
 }
 

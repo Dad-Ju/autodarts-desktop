@@ -14,6 +14,8 @@ Quirks are **optional extras** — hardware helpers and community tools that are
 | `ax900` | UGREEN AX900 / AIC8800D80 Wi-Fi driver | amd64 | Secure Boot off; Ethernet for install if this is the only NIC |
 | `mt7601u` | MT7601U Wi-Fi firmware (`firmware-misc-nonfree`) | amd64, arm64 | Ethernet caveat if it is the only NIC |
 | `chromium-swiftshader` | Software WebGL2 (SwiftShader) for VMs / bad GPUs | amd64 | Restart Chrome after enable; not for Pi |
+| `board-lan` | Open board TCP 3180 on the LAN firewall | amd64, arm64 | For phones/PCs reaching the board page |
+| `touch-osk` | Touchscreens + Onboard OSK (tint2 **OSK** button) | amd64, arm64 | Reboot after enable; skips unclutter |
 
 Incompatible quirks are hidden in Settings / CLI list and **cannot** be enabled on the wrong CPU.
 
